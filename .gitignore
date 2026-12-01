@@ -1,0 +1,6 @@
+venv/
+models/*.pkl
+data/processed/
+__pycache__/
+.ipynb_checkpoints/
+.env
