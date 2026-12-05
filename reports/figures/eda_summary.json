@@ -1,0 +1,21 @@
+{
+  "source": "UCI Machine Learning Repository - Taiwanese Bankruptcy Prediction (1999-2009)",
+  "rows": 6819,
+  "features": 95,
+  "missing_values": 0,
+  "duplicates": 0,
+  "constant_features": [
+    "Net Income Flag"
+  ],
+  "high_corr_features_gt_0_9": 19,
+  "class_distribution": {
+    "tidak_bangkrut_0": {
+      "count": 6599,
+      "percent": 96.77
+    },
+    "bangkrut_1": {
+      "count": 220,
+      "percent": 3.23
+    }
+  }
+}
