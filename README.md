@@ -33,6 +33,44 @@ TugasBesar-IlmuData/
 │   ├── evaluate.py                # Evaluasi metrik (PR-AUC, ROC-AUC, F1, Recall, Precision, CM)
 │   ├── feature_selection.py       # BankruptcyFeatureSelector (sklearn Pipeline transformer)
 │   └── models/
-│       └── tune_lgbm.py           # Eksperimen fitur, tuning LightGBM & optimasi threshold CV
+│       ├── train_lgbm.py          # Baseline LightGBM
+│       ├── tune_lgbm.py           # Eksperimen fitur, tuning LightGBM & optimasi threshold CV
+│       ├── train_rf.py            # Baseline Random Forest
+│       ├── tune_rf.py             # Tuning Random Forest & optimasi threshold CV
+│       ├── train_svm.py           # Baseline SVM (RBF + QuantileTransformer)
+│       └── tune_svm.py            # Eksperimen fitur, tuning SVM & optimasi threshold CV
 ├── requirements.txt
 └── README.md
+```
+
+## 3. Hasil & Pemilihan Model
+
+### 3.1 Aturan Pemilihan Model Final
+Kelas bangkrut hanya 3,23%, sehingga *Accuracy* tidak dipakai (model yang selalu menebak "tidak bangkrut" sudah mendapat 96,77%). Aturan yang disepakati kelompok:
+
+1. **Metrik utama: CV PR-AUC (*Average Precision*) tertinggi** — rata-rata 5-*fold* Stratified CV pada **data latih**. PR-AUC fokus pada kemampuan menangkap kelas minoritas (bangkrut).
+2. **Jika selisih CV PR-AUC tipis** (< ±1 standar deviasi CV, ±0,05): pilih model dengan **F1 CV pada threshold optimal** lebih tinggi; jika masih seimbang, utamakan **Recall** — untuk sistem peringatan dini, satu perusahaan bangkrut yang lolos lebih mahal daripada satu *false alarm*.
+3. **Data test hanya untuk pelaporan akhir**, tidak dipakai untuk memilih model maupun threshold (mencegah *data leakage*).
+
+Protokol yang sama untuk ketiga model: split stratified 80:20 (`RANDOM_STATE = 42`), seleksi fitur di dalam `Pipeline` per *fold* CV, `RandomizedSearchCV` 30 iterasi dengan *scoring* `average_precision`, lalu threshold dipilih dari F1 maksimum pada prediksi CV data latih.
+
+### 3.2 Hasil Validasi (5-Fold CV, Data Latih) — Dasar Pemilihan
+| Model | Fitur | Konfigurasi Terbaik | CV PR-AUC | Threshold | F1 CV @ Threshold |
+|---|---|---|---|---|---|
+| LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced` | **0,4749** | 0,1798 | 0,5016 |
+| Random Forest | _menunggu_ | _menunggu update `tune_rf.py`_ | _–_ | _–_ | _–_ |
+| SVM (RBF) | Semua (94) | `QuantileTransformer`, `C=0.1`, `gamma=0.005`, `class_weight=balanced` | 0,3972 | 0,1789 | 0,4348 |
+
+### 3.3 Hasil Data Test (Threshold Optimal) — Hanya Pelaporan
+| Model | PR-AUC | ROC-AUC | F1 | Recall | Precision | Accuracy |
+|---|---|---|---|---|---|---|
+| LightGBM | 0,5546 | 0,9576 | 0,5128 | 0,4545 | 0,5882 | 0,9721 |
+| Random Forest | _–_ | _–_ | _–_ | _–_ | _–_ | _–_ |
+| SVM (RBF) | 0,4478 | 0,9504 | 0,4032 | 0,5682 | 0,3125 | 0,9457 |
+
+Data test berisi 1.364 perusahaan (44 bangkrut). Rincian per tahap (*baseline* → *tuned* → *tuned + threshold*) tersedia di `models/*_tuned_config.json` dan tab **Perbandingan Model** di aplikasi Streamlit.
+
+### 3.4 Model Final
+> **Belum diputuskan** — menunggu hasil Random Forest dengan protokol yang sama.
+>
+> Sementara: **LightGBM** unggul atas SVM pada CV PR-AUC (0,4749 vs 0,3972; selisih > 1 std), sehingga menurut aturan 3.1 LightGBM menjadi kandidat terkuat sampai hasil Random Forest masuk.
