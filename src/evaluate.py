@@ -1,3 +1,4 @@
+import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
@@ -7,6 +8,7 @@ from sklearn.metrics import (
     roc_auc_score,
     confusion_matrix,
 )
+from src.config import REPORT_DIR
 
 
 def evaluate_model(y_true, y_pred, y_proba, model_name="Model"):
@@ -30,3 +32,13 @@ def evaluate_model(y_true, y_pred, y_proba, model_name="Model"):
     print(f"Accuracy    : {metrics['accuracy']:.4f}")
     print(f"Confusion Matrix:\n{cm}")
     return metrics
+
+
+def simpan_perbandingan(daftar_hasil, nama_file="hasil_perbandingan.csv"):
+    """Gabungkan hasil bertiga jadi satu tabel untuk slide presentasi."""
+    REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(daftar_hasil).sort_values("f1_score", ascending=False)
+    path = REPORT_DIR / nama_file
+    df.to_csv(path, index=False)
+    print(f"\nTersimpan: {path}")
+    return df
