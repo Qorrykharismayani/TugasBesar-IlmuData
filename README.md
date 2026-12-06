@@ -43,9 +43,44 @@ TugasBesar-IlmuData/
 └── README.md
 ```
 
-## 3. Hasil & Pemilihan Model
+## 3. Cara Menjalankan
 
-### 3.1 Aturan Pemilihan Model Final
+### 3.1 Instalasi
+Membutuhkan **Python 3.12**. Jalankan semua perintah dari folder root proyek.
+
+```bash
+python -m venv venv
+venv\Scripts\activate          # Windows
+# source venv/bin/activate     # macOS / Linux
+pip install -r requirements.txt
+```
+
+### 3.2 Latih Model
+File model `.pkl` **tidak disimpan di Git** (lihat `.gitignore`), jadi setiap kali selesai *clone* model harus dilatih dulu. Aplikasi Streamlit memakai hasil script `tune_*`:
+
+```bash
+python -m src.models.tune_lgbm   # -> models/lgbm_tuned.pkl + lgbm_tuned_config.json
+python -m src.models.tune_rf     # -> models/rf_tuned.pkl   + rf_tuned_config.json
+python -m src.models.tune_svm    # -> models/svm_tuned.pkl  + svm_tuned_config.json
+```
+
+Setiap script tuning butuh beberapa menit. Langkah opsional:
+
+```bash
+python -m src.eda                 # regenerasi grafik & ringkasan EDA di reports/figures/
+python -m src.feature_selection   # buat data/processed/ (dibutuhkan train_* dan tune_rf)
+python -m src.models.train_svm    # baseline sebelum tuning (juga train_rf, train_lgbm)
+```
+
+### 3.3 Jalankan Aplikasi
+```bash
+streamlit run app/app.py
+```
+Buka `http://localhost:8501`. Model yang `.pkl`-nya belum ada akan berstatus **Menunggu** di *sidebar*.
+
+## 4. Hasil & Pemilihan Model
+
+### 4.1 Aturan Pemilihan Model Final
 Kelas bangkrut hanya 3,23%, sehingga *Accuracy* tidak dipakai (model yang selalu menebak "tidak bangkrut" sudah mendapat 96,77%). Aturan yang disepakati kelompok:
 
 1. **Metrik utama: CV PR-AUC (*Average Precision*) tertinggi** — rata-rata 5-*fold* Stratified CV pada **data latih**. PR-AUC fokus pada kemampuan menangkap kelas minoritas (bangkrut).
@@ -54,14 +89,14 @@ Kelas bangkrut hanya 3,23%, sehingga *Accuracy* tidak dipakai (model yang selalu
 
 Protokol yang sama untuk ketiga model: split stratified 80:20 (`RANDOM_STATE = 42`), seleksi fitur di dalam `Pipeline` per *fold* CV, `RandomizedSearchCV` 30 iterasi dengan *scoring* `average_precision`, lalu threshold dipilih dari F1 maksimum pada prediksi CV data latih.
 
-### 3.2 Hasil Validasi (5-Fold CV, Data Latih) — Dasar Pemilihan
+### 4.2 Hasil Validasi (5-Fold CV, Data Latih) — Dasar Pemilihan
 | Model | Fitur | Konfigurasi Terbaik | CV PR-AUC | Threshold | F1 CV @ Threshold |
 |---|---|---|---|---|---|
 | LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced` | **0,4749** | 0,1798 | 0,5016 |
 | Random Forest | _menunggu_ | _menunggu update `tune_rf.py`_ | _–_ | _–_ | _–_ |
 | SVM (RBF) | Semua (94) | `QuantileTransformer`, `C=0.1`, `gamma=0.005`, `class_weight=balanced` | 0,3972 | 0,1789 | 0,4348 |
 
-### 3.3 Hasil Data Test (Threshold Optimal) — Hanya Pelaporan
+### 4.3 Hasil Data Test (Threshold Optimal) — Hanya Pelaporan
 | Model | PR-AUC | ROC-AUC | F1 | Recall | Precision | Accuracy |
 |---|---|---|---|---|---|---|
 | LightGBM | 0,5546 | 0,9576 | 0,5128 | 0,4545 | 0,5882 | 0,9721 |
@@ -70,7 +105,7 @@ Protokol yang sama untuk ketiga model: split stratified 80:20 (`RANDOM_STATE = 4
 
 Data test berisi 1.364 perusahaan (44 bangkrut). Rincian per tahap (*baseline* → *tuned* → *tuned + threshold*) tersedia di `models/*_tuned_config.json` dan tab **Perbandingan Model** di aplikasi Streamlit.
 
-### 3.4 Model Final
+### 4.4 Model Final
 > **Belum diputuskan** — menunggu hasil Random Forest dengan protokol yang sama.
 >
-> Sementara: **LightGBM** unggul atas SVM pada CV PR-AUC (0,4749 vs 0,3972; selisih > 1 std), sehingga menurut aturan 3.1 LightGBM menjadi kandidat terkuat sampai hasil Random Forest masuk.
+> Sementara: **LightGBM** unggul atas SVM pada CV PR-AUC (0,4749 vs 0,3972; selisih > 1 std), sehingga menurut aturan 4.1 LightGBM menjadi kandidat terkuat sampai hasil Random Forest masuk.

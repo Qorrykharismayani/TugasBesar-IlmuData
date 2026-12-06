@@ -178,7 +178,7 @@ def _render_result_panel(pred_data, ref):
 
 def render_manual_tab(active, ref):
     if not active["ready"]:
-        st.warning(f"Model **{active['name']}** belum tersedia di `models/`. Pilih **LightGBM** di Sidebar untuk menjalankan simulasi.")
+        st.warning(f"Model **{active['name']}** belum tersedia di `models/`. Jalankan `python -m src.models.tune_{active['key']}` terlebih dahulu, atau pilih model lain yang berstatus **Aktif** di Sidebar.")
         return
 
     pipeline, threshold = active["pipeline"], float(active["config"]["threshold"])
@@ -251,7 +251,7 @@ def render_manual_tab(active, ref):
 def render_csv_tab(active, ref):
     st.markdown("#### Prediksi Massal Berbasis File CSV (95 Fitur Penuh)")
     if not active["ready"]:
-        st.warning(f"Model **{active['name']}** belum aktif. Pilih **LightGBM** di Sidebar untuk menggunakan fitur Upload CSV.")
+        st.warning(f"Model **{active['name']}** belum aktif. Jalankan `python -m src.models.tune_{active['key']}` terlebih dahulu, atau pilih model lain yang berstatus **Aktif** di Sidebar.")
         return
 
     pipeline, threshold = active["pipeline"], float(active["config"]["threshold"])
@@ -346,9 +346,12 @@ def render_comparison_tab(registry):
         })
 
     st.dataframe(pd.DataFrame(rows), hide_index=True)
-    if ready_count < 3:
+    if ready_count < len(MODEL_SPECS):
+        missing = " / ".join(
+            f"`{s['model_file']}`" for s in MODEL_SPECS if not registry[s["key"]]["ready"]
+        )
         st.info(
-            f"**{ready_count} dari 3 model** sudah terintegrasi penuh. Begitu `rf_tuned.pkl` / `svm_tuned.pkl` beserta "
+            f"**{ready_count} dari {len(MODEL_SPECS)} model** sudah terintegrasi penuh. Begitu {missing} beserta "
             "file `.json`-nya masuk ke folder `models/`, tabel ini dan pilihan model di Sidebar otomatis aktif."
         )
 
