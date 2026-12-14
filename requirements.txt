@@ -1,9 +1,12 @@
-pandas
-numpy
-scikit-learn
-matplotlib
-seaborn
-joblib
-streamlit
-ipykernel
-lightgbm
+# Diuji dengan Python 3.12. Versi dikunci agar hasil sama di semua anggota kelompok
+# (scikit-learn 1.9 sudah men-deprecate beberapa API; versi baru bisa membuat script error).
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.9.1
+matplotlib==3.11.2
+seaborn==0.13.2
+joblib==1.6.0
+streamlit==1.67.0
+pyarrow==26.0.1
+ipykernel==7.4.0
+lightgbm==4.7.0
