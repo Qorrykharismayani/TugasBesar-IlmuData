@@ -83,14 +83,14 @@ def _plot_percentile_bar_chart(diag_rows):
     ]
     ax.legend(
         handles=legend_handles,
-        loc="upper right",
-        bbox_to_anchor=(1.0, 1.17),
+        loc="lower left",
+        bbox_to_anchor=(0.0, 1.04),
         ncol=3,
         frameon=False,
         fontsize=7.8,
         labelcolor="#CBD5E1",
         handlelength=1.0,
-        columnspacing=1.0,
+        columnspacing=1.2,
     )
 
     ax.set_title(
@@ -99,11 +99,51 @@ def _plot_percentile_bar_chart(diag_rows):
         fontsize=9.5,
         fontweight="bold",
         loc="left",
-        pad=18,
+        pad=28,
     )
     plt.tight_layout()
     return fig
 
+def _load_feature_thresholds():
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "models" / "feature_thresholds.json"
+    if not path.exists():
+        return []
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _render_parameter_cutoff_table(pred_values=None):
+    rows = _load_feature_thresholds()
+    if not rows:
+        st.info("Data ambang batas parameter belum tersedia. Jalankan `python src/feature_analysis.py` terlebih dahulu.")
+        return
+
+    table_data = []
+    for r in rows:
+        item = {
+            "Parameter Rasio": r["label"],
+            "Median Sehat": f"{r['median_sehat']:.4f}",
+            "Median Bangkrut": f"{r['median_bangkrut']:.4f}",
+            "Ambang Sehat": r["zona_sehat"],
+            "Ambang Bangkrut": r["zona_bangkrut"],
+        }
+
+        if pred_values is not None:
+            val = float(pred_values.get(r["col"], pred_values.get(r["label"], 0.0)))
+            is_danger = (val >= r["cutoff"]) if r["direction"] == "lower_better" else (val <= r["cutoff"])
+            item["Input Perusahaan"] = f"{val:.4f}"
+            item["Status Parameter"] = "🔴 Zona Bangkrut" if is_danger else "🟢 Zona Sehat"
+
+        item["F1 LGBM"] = f"{r['models']['lgbm']['f1']:.4f}"
+        item["F1 RF"] = f"{r['models']['rf']['f1']:.4f}"
+        item["F1 SVM"] = f"{r['models']['svm']['f1']:.4f}"
+        item["Model Terbaik"] = r["models"]["best_model"]
+        table_data.append(item)
+
+    st.dataframe(pd.DataFrame(table_data), hide_index=True, use_container_width=True)
 
 def _render_result_panel(pred_data, ref):
     proba, threshold = pred_data["proba"], pred_data["threshold"]
@@ -175,7 +215,6 @@ def _render_result_panel(pred_data, ref):
             diag_html += f'<div class="diag-item diag-good"><span>🟢</span><span><b>{r["label"]}</b> ({r["val"]:.4f} vs median {r["median"]:.4f}) — <b>Persentil {r["pct"]:.0f}</b> ({r["note"]}).</span></div>'
     st.markdown(diag_html + "</div>", unsafe_allow_html=True)
 
-
 def render_manual_tab(active, ref):
     if not active["ready"]:
         st.warning(f"Model **{active['name']}** belum tersedia di `models/`. Jalankan `python -m src.models.tune_{active['key']}` terlebih dahulu, atau pilih model lain yang berstatus **Aktif** di Sidebar.")
@@ -211,6 +250,7 @@ def render_manual_tab(active, ref):
                             unsafe_allow_html=True,
                         )
             submitted = st.form_submit_button("🔍 Jalankan Analisis Risiko")
+        table_slot = st.empty()
 
     errors = []
     if submitted:
@@ -230,6 +270,12 @@ def render_manual_tab(active, ref):
             }
         else:
             st.session_state["last_prediction"] = None
+
+    last_pred = st.session_state.get("last_prediction")
+    with table_slot.container():
+        st.markdown("##### 📋 Evaluasi Input vs Ambang Batas 10 Parameter Utama")
+        st.caption("Perbandingan setiap rasio input terhadap titik potong (cutoff) zona Sehat vs Bangkrut dari data latih.")
+        _render_parameter_cutoff_table(pred_values=last_pred["values"] if last_pred is not None else None)
 
     with col_right:
         st.markdown("#### Hasil Analisis & Diagnosis Risiko")
@@ -354,6 +400,14 @@ def render_comparison_tab(registry):
             f"**{ready_count} dari {len(MODEL_SPECS)} model** sudah terintegrasi penuh. Begitu {missing} beserta "
             "file `.json`-nya masuk ke folder `models/`, tabel ini dan pilihan model di Sidebar otomatis aktif."
         )
+
+    st.divider()
+    st.markdown("#### 📊 Ambang Batas (Cutoff) per Parameter & Perbandingan F1-Score 3 Model")
+    st.caption(
+        "Setiap rasio keuangan diuji secara tunggal untuk melihat batas zona Sehat vs Bangkrut serta perbandingan performa "
+        "LightGBM, Random Forest, dan SVM pada parameter tersebut."
+    )
+    _render_parameter_cutoff_table()
 
     st.divider()
     for spec in MODEL_SPECS:

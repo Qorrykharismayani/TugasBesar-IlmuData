@@ -1,0 +1,352 @@
+[
+  {
+    "col": "Persistent EPS in the Last Four Seasons",
+    "label": "Persistent EPS (4 Kuartal)",
+    "unit": "Laba/saham ternormalisasi",
+    "direction": "higher_better",
+    "median_sehat": 0.2249,
+    "median_bangkrut": 0.1967,
+    "cutoff": 0.2147,
+    "zona_sehat": "> 0.2147",
+    "zona_bangkrut": "<= 0.2147",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.88,
+        "f1": 0.359,
+        "precision": 0.4118,
+        "recall": 0.3182,
+        "pr_auc": 0.2934
+      },
+      "rf": {
+        "threshold_prob": 0.88,
+        "f1": 0.32,
+        "precision": 0.3871,
+        "recall": 0.2727,
+        "pr_auc": 0.2702
+      },
+      "svm": {
+        "threshold_prob": 0.14,
+        "f1": 0.3209,
+        "precision": 0.2098,
+        "recall": 0.6818,
+        "pr_auc": 0.2049
+      },
+      "best_model": "LightGBM"
+    }
+  },
+  {
+    "col": "Borrowing dependency",
+    "label": "Borrowing Dependency",
+    "unit": "Ketergantungan utang",
+    "direction": "lower_better",
+    "median_sehat": 0.3725,
+    "median_bangkrut": 0.3828,
+    "cutoff": 0.3788,
+    "zona_sehat": "< 0.3788",
+    "zona_bangkrut": ">= 0.3788",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.86,
+        "f1": 0.2037,
+        "precision": 0.1719,
+        "recall": 0.25,
+        "pr_auc": 0.1798
+      },
+      "rf": {
+        "threshold_prob": 0.82,
+        "f1": 0.2958,
+        "precision": 0.2143,
+        "recall": 0.4773,
+        "pr_auc": 0.2111
+      },
+      "svm": {
+        "threshold_prob": 0.11,
+        "f1": 0.2737,
+        "precision": 0.1781,
+        "recall": 0.5909,
+        "pr_auc": 0.1646
+      },
+      "best_model": "Random Forest"
+    }
+  },
+  {
+    "col": "Net Income to Stockholder's Equity",
+    "label": "Net Income / Equity (ROE)",
+    "unit": "Profitabilitas ekuitas",
+    "direction": "higher_better",
+    "median_sehat": 0.8412,
+    "median_bangkrut": 0.8367,
+    "cutoff": 0.84,
+    "zona_sehat": "> 0.8400",
+    "zona_bangkrut": "<= 0.8400",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.85,
+        "f1": 0.3596,
+        "precision": 0.3556,
+        "recall": 0.3636,
+        "pr_auc": 0.2482
+      },
+      "rf": {
+        "threshold_prob": 0.88,
+        "f1": 0.3778,
+        "precision": 0.3696,
+        "recall": 0.3864,
+        "pr_auc": 0.3227
+      },
+      "svm": {
+        "threshold_prob": 0.15,
+        "f1": 0.3231,
+        "precision": 0.2442,
+        "recall": 0.4773,
+        "pr_auc": 0.2086
+      },
+      "best_model": "Random Forest"
+    }
+  },
+  {
+    "col": "Interest Coverage Ratio (Interest expense to EBIT)",
+    "label": "Interest Coverage Ratio",
+    "unit": "Beban bunga / EBIT",
+    "direction": "higher_better",
+    "median_sehat": 0.5653,
+    "median_bangkrut": 0.5647,
+    "cutoff": 0.5652,
+    "zona_sehat": "> 0.5652",
+    "zona_bangkrut": "<= 0.5652",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.67,
+        "f1": 0.1902,
+        "precision": 0.1111,
+        "recall": 0.6591,
+        "pr_auc": 0.1025
+      },
+      "rf": {
+        "threshold_prob": 0.71,
+        "f1": 0.1832,
+        "precision": 0.1092,
+        "recall": 0.5682,
+        "pr_auc": 0.1243
+      },
+      "svm": {
+        "threshold_prob": 0.05,
+        "f1": 0.2037,
+        "precision": 0.1719,
+        "recall": 0.25,
+        "pr_auc": 0.1766
+      },
+      "best_model": "SVM"
+    }
+  },
+  {
+    "col": "Interest Expense Ratio",
+    "label": "Interest Expense Ratio",
+    "unit": "Proporsi beban bunga",
+    "direction": "lower_better",
+    "median_sehat": 0.6307,
+    "median_bangkrut": 0.6303,
+    "cutoff": 0.6306,
+    "zona_sehat": "< 0.6306",
+    "zona_bangkrut": ">= 0.6306",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.69,
+        "f1": 0.1837,
+        "precision": 0.108,
+        "recall": 0.6136,
+        "pr_auc": 0.1201
+      },
+      "rf": {
+        "threshold_prob": 0.72,
+        "f1": 0.1769,
+        "precision": 0.1065,
+        "recall": 0.5227,
+        "pr_auc": 0.1156
+      },
+      "svm": {
+        "threshold_prob": 0.05,
+        "f1": 0.1802,
+        "precision": 0.1493,
+        "recall": 0.2273,
+        "pr_auc": 0.1212
+      },
+      "best_model": "LightGBM"
+    }
+  },
+  {
+    "col": "Degree of Financial Leverage (DFL)",
+    "label": "Degree of Financial Leverage",
+    "unit": "Rasio leverage keuangan",
+    "direction": "lower_better",
+    "median_sehat": 0.0268,
+    "median_bangkrut": 0.0267,
+    "cutoff": 0.0268,
+    "zona_sehat": "< 0.0268",
+    "zona_bangkrut": ">= 0.0268",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.79,
+        "f1": 0.1481,
+        "precision": 0.093,
+        "recall": 0.3636,
+        "pr_auc": 0.0999
+      },
+      "rf": {
+        "threshold_prob": 0.75,
+        "f1": 0.1647,
+        "precision": 0.0995,
+        "recall": 0.4773,
+        "pr_auc": 0.1012
+      },
+      "svm": {
+        "threshold_prob": 0.05,
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "pr_auc": 0.1048
+      },
+      "best_model": "Random Forest"
+    }
+  },
+  {
+    "col": "Retained Earnings to Total Assets",
+    "label": "Retained Earnings / Assets",
+    "unit": "Laba ditahan / aset",
+    "direction": "higher_better",
+    "median_sehat": 0.9379,
+    "median_bangkrut": 0.9137,
+    "cutoff": 0.9316,
+    "zona_sehat": "> 0.9316",
+    "zona_bangkrut": "<= 0.9316",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.79,
+        "f1": 0.319,
+        "precision": 0.2185,
+        "recall": 0.5909,
+        "pr_auc": 0.1769
+      },
+      "rf": {
+        "threshold_prob": 0.8,
+        "f1": 0.327,
+        "precision": 0.2261,
+        "recall": 0.5909,
+        "pr_auc": 0.1722
+      },
+      "svm": {
+        "threshold_prob": 0.12,
+        "f1": 0.2534,
+        "precision": 0.1582,
+        "recall": 0.6364,
+        "pr_auc": 0.1221
+      },
+      "best_model": "Random Forest"
+    }
+  },
+  {
+    "col": "Debt ratio %",
+    "label": "Debt Ratio %",
+    "unit": "Total utang / aset",
+    "direction": "lower_better",
+    "median_sehat": 0.1095,
+    "median_bangkrut": 0.1875,
+    "cutoff": 0.1468,
+    "zona_sehat": "< 0.1468",
+    "zona_bangkrut": ">= 0.1468",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.8,
+        "f1": 0.2651,
+        "precision": 0.1803,
+        "recall": 0.5,
+        "pr_auc": 0.2612
+      },
+      "rf": {
+        "threshold_prob": 0.8,
+        "f1": 0.2803,
+        "precision": 0.1947,
+        "recall": 0.5,
+        "pr_auc": 0.2951
+      },
+      "svm": {
+        "threshold_prob": 0.12,
+        "f1": 0.2194,
+        "precision": 0.1347,
+        "recall": 0.5909,
+        "pr_auc": 0.1535
+      },
+      "best_model": "Random Forest"
+    }
+  },
+  {
+    "col": "ROA(C) before interest and depreciation before interest",
+    "label": "ROA(C) Before Interest & Dep.",
+    "unit": "Pengembalian aset",
+    "direction": "higher_better",
+    "median_sehat": 0.5038,
+    "median_bangkrut": 0.4413,
+    "cutoff": 0.4722,
+    "zona_sehat": "> 0.4722",
+    "zona_bangkrut": "<= 0.4722",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.8,
+        "f1": 0.2903,
+        "precision": 0.225,
+        "recall": 0.4091,
+        "pr_auc": 0.1768
+      },
+      "rf": {
+        "threshold_prob": 0.73,
+        "f1": 0.2234,
+        "precision": 0.1438,
+        "recall": 0.5,
+        "pr_auc": 0.1849
+      },
+      "svm": {
+        "threshold_prob": 0.12,
+        "f1": 0.2419,
+        "precision": 0.152,
+        "recall": 0.5909,
+        "pr_auc": 0.1491
+      },
+      "best_model": "LightGBM"
+    }
+  },
+  {
+    "col": "Equity to Liability",
+    "label": "Equity to Liability",
+    "unit": "Solvabilitas ekuitas",
+    "direction": "higher_better",
+    "median_sehat": 0.0345,
+    "median_bangkrut": 0.0187,
+    "cutoff": 0.0249,
+    "zona_sehat": "> 0.0249",
+    "zona_bangkrut": "<= 0.0249",
+    "models": {
+      "lgbm": {
+        "threshold_prob": 0.8,
+        "f1": 0.2635,
+        "precision": 0.1789,
+        "recall": 0.5,
+        "pr_auc": 0.2622
+      },
+      "rf": {
+        "threshold_prob": 0.81,
+        "f1": 0.2614,
+        "precision": 0.1835,
+        "recall": 0.4545,
+        "pr_auc": 0.2892
+      },
+      "svm": {
+        "threshold_prob": 0.11,
+        "f1": 0.28,
+        "precision": 0.1981,
+        "recall": 0.4773,
+        "pr_auc": 0.3057
+      },
+      "best_model": "SVM"
+    }
+  }
+]
