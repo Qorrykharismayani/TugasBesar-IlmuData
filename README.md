@@ -93,14 +93,14 @@ Protokol yang sama untuk ketiga model: split stratified 80:20 (`RANDOM_STATE = 4
 | Model | Fitur | Konfigurasi Terbaik | CV PR-AUC | Threshold | F1 CV @ Threshold |
 |---|---|---|---|---|---|
 | LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced` | **0,4749** | 0,1798 | 0,5016 |
-| Random Forest | _menunggu_ | _menunggu update `tune_rf.py`_ | _–_ | _–_ | _–_ |
+| Random Forest | Semua (94) | `n_estimators=200`, `max_depth=20`, `min_samples_leaf=5`, `max_features=sqrt`, `class_weight=None` | 0,4420 | 0,1464 | 0,4468 |
 | SVM (RBF) | Semua (94) | `QuantileTransformer`, `C=0.1`, `gamma=0.005`, `class_weight=balanced` | 0,3972 | 0,1789 | 0,4348 |
 
 ### 4.3 Hasil Data Test (Threshold Optimal) — Hanya Pelaporan
 | Model | PR-AUC | ROC-AUC | F1 | Recall | Precision | Accuracy |
 |---|---|---|---|---|---|---|
 | LightGBM | 0,5546 | 0,9576 | 0,5128 | 0,4545 | 0,5882 | 0,9721 |
-| Random Forest | _–_ | _–_ | _–_ | _–_ | _–_ | _–_ |
+| Random Forest | 0,5233 | 0,9520 | 0,4706 | 0,7273 | 0,3478 | 0,9472 |
 | SVM (RBF) | 0,4478 | 0,9504 | 0,4032 | 0,5682 | 0,3125 | 0,9457 |
 
 Data test berisi 1.364 perusahaan (44 bangkrut). Rincian per tahap (*baseline* → *tuned* → *tuned + threshold*) tersedia di `models/*_tuned_config.json` dan tab **Perbandingan Model** di aplikasi Streamlit.
