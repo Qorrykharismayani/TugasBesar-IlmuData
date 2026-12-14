@@ -138,8 +138,158 @@
     "C": 0.1
   },
   "cv_pr_auc": 0.3972,
-  "threshold": 0.17894598059415912,
-  "cv_f1_at_threshold": 0.4348,
+  "threshold": 0.11816064328882865,
+  "threshold_selection": {
+    "rule": "precision tertinggi dengan recall CV >= 0.7",
+    "min_recall": 0.7,
+    "cv_at_threshold": {
+      "threshold": 0.1182,
+      "precision": 0.2725,
+      "recall": 0.7045,
+      "f1_score": 0.393,
+      "f2_score": 0.5349,
+      "accuracy": 0.9298,
+      "tp": 124,
+      "fp": 331,
+      "fn": 52,
+      "tn": 4948
+    },
+    "cv_threshold_table": [
+      {
+        "threshold": 0.03,
+        "precision": 0.1538,
+        "recall": 0.875,
+        "f1_score": 0.2617,
+        "f2_score": 0.4516,
+        "accuracy": 0.8407,
+        "tp": 154,
+        "fp": 847,
+        "fn": 22,
+        "tn": 4432
+      },
+      {
+        "threshold": 0.05,
+        "precision": 0.1844,
+        "recall": 0.8182,
+        "f1_score": 0.3009,
+        "f2_score": 0.4848,
+        "accuracy": 0.8774,
+        "tp": 144,
+        "fp": 637,
+        "fn": 32,
+        "tn": 4642
+      },
+      {
+        "threshold": 0.08,
+        "precision": 0.2248,
+        "recall": 0.7727,
+        "f1_score": 0.3483,
+        "f2_score": 0.5195,
+        "accuracy": 0.9067,
+        "tp": 136,
+        "fp": 469,
+        "fn": 40,
+        "tn": 4810
+      },
+      {
+        "threshold": 0.1,
+        "precision": 0.2457,
+        "recall": 0.7386,
+        "f1_score": 0.3688,
+        "f2_score": 0.5272,
+        "accuracy": 0.9184,
+        "tp": 130,
+        "fp": 399,
+        "fn": 46,
+        "tn": 4880
+      },
+      {
+        "threshold": 0.1182,
+        "precision": 0.2725,
+        "recall": 0.7045,
+        "f1_score": 0.393,
+        "f2_score": 0.5349,
+        "accuracy": 0.9298,
+        "tp": 124,
+        "fp": 331,
+        "fn": 52,
+        "tn": 4948
+      },
+      {
+        "threshold": 0.12,
+        "precision": 0.2733,
+        "recall": 0.6989,
+        "f1_score": 0.393,
+        "f2_score": 0.5329,
+        "accuracy": 0.9303,
+        "tp": 123,
+        "fp": 327,
+        "fn": 53,
+        "tn": 4952
+      },
+      {
+        "threshold": 0.15,
+        "precision": 0.3127,
+        "recall": 0.6591,
+        "f1_score": 0.4241,
+        "f2_score": 0.5395,
+        "accuracy": 0.9423,
+        "tp": 116,
+        "fp": 255,
+        "fn": 60,
+        "tn": 5024
+      },
+      {
+        "threshold": 0.2,
+        "precision": 0.3394,
+        "recall": 0.5284,
+        "f1_score": 0.4133,
+        "f2_score": 0.4755,
+        "accuracy": 0.9516,
+        "tp": 93,
+        "fp": 181,
+        "fn": 83,
+        "tn": 5098
+      },
+      {
+        "threshold": 0.3,
+        "precision": 0.4259,
+        "recall": 0.392,
+        "f1_score": 0.4083,
+        "f2_score": 0.3984,
+        "accuracy": 0.9633,
+        "tp": 69,
+        "fp": 93,
+        "fn": 107,
+        "tn": 5186
+      },
+      {
+        "threshold": 0.4,
+        "precision": 0.5,
+        "recall": 0.2557,
+        "f1_score": 0.3383,
+        "f2_score": 0.2834,
+        "accuracy": 0.9677,
+        "tp": 45,
+        "fp": 45,
+        "fn": 131,
+        "tn": 5234
+      },
+      {
+        "threshold": 0.5,
+        "precision": 0.6042,
+        "recall": 0.1648,
+        "f1_score": 0.2589,
+        "f2_score": 0.1928,
+        "accuracy": 0.9696,
+        "tp": 29,
+        "fp": 19,
+        "fn": 147,
+        "tn": 5260
+      }
+    ],
+    "figure": "reports/figures/threshold_svm.png"
+  },
   "test_evaluation": {
     "baseline_th_0.5": {
       "model": "SVM Baseline (Semua Fitur, Th=0.5)",
@@ -160,11 +310,11 @@
       "average_precision": 0.4478
     },
     "tuned_th_optimal": {
-      "model": "SVM Tuned (Semua Fitur, Th=0.1789)",
-      "accuracy": 0.9457,
-      "precision": 0.3125,
-      "recall": 0.5682,
-      "f1_score": 0.4032,
+      "model": "SVM Tuned (Semua Fitur, Th=0.1182)",
+      "accuracy": 0.9318,
+      "precision": 0.2941,
+      "recall": 0.7955,
+      "f1_score": 0.4294,
       "roc_auc": 0.9504,
       "average_precision": 0.4478
     }
