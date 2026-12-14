@@ -4,18 +4,16 @@ import tempfile
 import joblib
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import precision_recall_curve
 from sklearn.model_selection import (
     RandomizedSearchCV,
     StratifiedKFold,
-    cross_val_predict,
     cross_val_score,
 )
 from sklearn.pipeline import Pipeline
 
 from src.config import MODEL_DIR, RANDOM_STATE
 from src.data_loader import get_raw_split
-from src.evaluate import evaluate_model
+from src.evaluate import evaluate_model, pilih_threshold
 from src.feature_selection import BankruptcyFeatureSelector
 
 # Parameter baseline Random Forest (sama dengan train_rf.py)
@@ -25,17 +23,6 @@ BASELINE_PARAMS = {
     "min_samples_leaf": 5,
     "class_weight": "balanced_subsample",
 }
-
-
-def cari_threshold(pipeline, X_train, y_train, cv):
-    """Cari threshold dengan F1 terbaik dari prediksi cross-validation di data LATIH."""
-    proba_cv = cross_val_predict(
-        pipeline, X_train, y_train, cv=cv, method="predict_proba", n_jobs=-1
-    )[:, 1]
-    precision, recall, thresholds = precision_recall_curve(y_train, proba_cv)
-    f1 = 2 * precision * recall / (precision + recall + 1e-12)
-    i = int(np.argmax(f1[:-1]))
-    return float(thresholds[i]), float(f1[i])
 
 
 def tune_and_evaluate():
@@ -159,7 +146,7 @@ def tune_and_evaluate():
     print("Hyperparameter terbaik:", best_model_params)
     print(f"PR-AUC cross-validation: {best_cv_ap:.4f}")
 
-    # 4. Cari threshold optimal dari CV data latih (bukan data test)
+    # 4. Pilih threshold dengan aturan kelompok (recall CV >= 70%) dari CV data latih
     final_pipe = Pipeline([
         (
             "selector",
@@ -178,8 +165,7 @@ def tune_and_evaluate():
             ),
         ),
     ])
-    threshold, f1_cv = cari_threshold(final_pipe, X_train, y_train, cv)
-    print(f"Threshold terbaik (CV): {threshold:.4f} (F1 CV: {f1_cv:.4f})")
+    threshold, th_info = pilih_threshold(final_pipe, X_train, y_train, cv, model_name="Random Forest")
 
     # 5. Fit Pipeline final di seluruh X_train, bandingkan threshold 0.5 vs threshold optimal
     final_pipe.fit(X_train, y_train)
@@ -212,7 +198,7 @@ def tune_and_evaluate():
         "params": best_model_params,
         "cv_pr_auc": round(best_cv_ap, 4),
         "threshold": threshold,
-        "cv_f1_at_threshold": round(f1_cv, 4),
+        "threshold_selection": th_info,
         "test_evaluation": {
             "baseline_th_0.5": baseline_metrics,
             "tuned_th_0.5": tuned_default_metrics,
