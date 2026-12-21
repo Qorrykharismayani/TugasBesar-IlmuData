@@ -142,8 +142,158 @@
     "class_weight": "balanced"
   },
   "cv_pr_auc": 0.4749,
-  "threshold": 0.17975114919314222,
-  "cv_f1_at_threshold": 0.5016,
+  "threshold": 0.0005270091257213376,
+  "threshold_selection": {
+    "rule": "precision tertinggi dengan recall CV >= 0.7",
+    "min_recall": 0.7,
+    "cv_at_threshold": {
+      "threshold": 0.0005,
+      "precision": 0.3173,
+      "recall": 0.7102,
+      "f1_score": 0.4386,
+      "f2_score": 0.5692,
+      "accuracy": 0.9413,
+      "tp": 125,
+      "fp": 269,
+      "fn": 51,
+      "tn": 5010
+    },
+    "cv_threshold_table": [
+      {
+        "threshold": 0.0005,
+        "precision": 0.3173,
+        "recall": 0.7102,
+        "f1_score": 0.4386,
+        "f2_score": 0.5692,
+        "accuracy": 0.9413,
+        "tp": 125,
+        "fp": 269,
+        "fn": 51,
+        "tn": 5010
+      },
+      {
+        "threshold": 0.03,
+        "precision": 0.4731,
+        "recall": 0.5,
+        "f1_score": 0.4862,
+        "f2_score": 0.4944,
+        "accuracy": 0.9659,
+        "tp": 88,
+        "fp": 98,
+        "fn": 88,
+        "tn": 5181
+      },
+      {
+        "threshold": 0.05,
+        "precision": 0.4793,
+        "recall": 0.4602,
+        "f1_score": 0.4696,
+        "f2_score": 0.4639,
+        "accuracy": 0.9665,
+        "tp": 81,
+        "fp": 88,
+        "fn": 95,
+        "tn": 5191
+      },
+      {
+        "threshold": 0.08,
+        "precision": 0.5094,
+        "recall": 0.4602,
+        "f1_score": 0.4836,
+        "f2_score": 0.4693,
+        "accuracy": 0.9683,
+        "tp": 81,
+        "fp": 78,
+        "fn": 95,
+        "tn": 5201
+      },
+      {
+        "threshold": 0.1,
+        "precision": 0.5294,
+        "recall": 0.4602,
+        "f1_score": 0.4924,
+        "f2_score": 0.4726,
+        "accuracy": 0.9694,
+        "tp": 81,
+        "fp": 72,
+        "fn": 95,
+        "tn": 5207
+      },
+      {
+        "threshold": 0.12,
+        "precision": 0.5298,
+        "recall": 0.4545,
+        "f1_score": 0.4893,
+        "f2_score": 0.4678,
+        "accuracy": 0.9694,
+        "tp": 80,
+        "fp": 71,
+        "fn": 96,
+        "tn": 5208
+      },
+      {
+        "threshold": 0.15,
+        "precision": 0.5532,
+        "recall": 0.4432,
+        "f1_score": 0.4921,
+        "f2_score": 0.4615,
+        "accuracy": 0.9705,
+        "tp": 78,
+        "fp": 63,
+        "fn": 98,
+        "tn": 5216
+      },
+      {
+        "threshold": 0.2,
+        "precision": 0.5794,
+        "recall": 0.4148,
+        "f1_score": 0.4834,
+        "f2_score": 0.4398,
+        "accuracy": 0.9714,
+        "tp": 73,
+        "fp": 53,
+        "fn": 103,
+        "tn": 5226
+      },
+      {
+        "threshold": 0.3,
+        "precision": 0.5929,
+        "recall": 0.3807,
+        "f1_score": 0.4637,
+        "f2_score": 0.41,
+        "accuracy": 0.9716,
+        "tp": 67,
+        "fp": 46,
+        "fn": 109,
+        "tn": 5233
+      },
+      {
+        "threshold": 0.4,
+        "precision": 0.6095,
+        "recall": 0.3636,
+        "f1_score": 0.4555,
+        "f2_score": 0.3956,
+        "accuracy": 0.972,
+        "tp": 64,
+        "fp": 41,
+        "fn": 112,
+        "tn": 5238
+      },
+      {
+        "threshold": 0.5,
+        "precision": 0.6458,
+        "recall": 0.3523,
+        "f1_score": 0.4559,
+        "f2_score": 0.3875,
+        "accuracy": 0.9729,
+        "tp": 62,
+        "fp": 34,
+        "fn": 114,
+        "tn": 5245
+      }
+    ],
+    "figure": "reports/figures/threshold_lightgbm.png"
+  },
   "test_evaluation": {
     "baseline_th_0.5": {
       "model": "LightGBM Baseline (Semua Fitur, Th=0.5)",
@@ -164,11 +314,11 @@
       "average_precision": 0.5546
     },
     "tuned_th_optimal": {
-      "model": "LightGBM Tuned (Semua Fitur, Th=0.1798)",
-      "accuracy": 0.9721,
-      "precision": 0.5882,
-      "recall": 0.4545,
-      "f1_score": 0.5128,
+      "model": "LightGBM Tuned (Semua Fitur, Th=0.0005)",
+      "accuracy": 0.9413,
+      "precision": 0.3235,
+      "recall": 0.75,
+      "f1_score": 0.4521,
       "roc_auc": 0.9576,
       "average_precision": 0.5546
     }
