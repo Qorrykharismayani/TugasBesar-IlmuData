@@ -4,6 +4,7 @@ import tempfile
 import joblib
 import numpy as np
 from lightgbm import LGBMClassifier
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.model_selection import (
     RandomizedSearchCV,
     StratifiedKFold,
@@ -146,6 +147,10 @@ def tune_and_evaluate():
     print(f"PR-AUC cross-validation: {best_cv_ap:.4f}")
 
     # 4. Pilih threshold dengan aturan kelompok (recall CV >= 70%) dari CV data latih
+    #    Model final dikalibrasi (Platt/sigmoid, sama seperti SVM): probabilitas LGBM mentah
+    #    overconfident (banyak perusahaan bangkrut diberi proba ~0) sehingga threshold jatuh ke ~0.0005.
+    #    ensemble=False -> satu LGBM di seluruh data + pemetaan sigmoid yang monoton,
+    #    jadi urutan risiko (dan PR-AUC) tetap sama, hanya skala probabilitasnya yang dibetulkan.
     final_pipe = Pipeline([
         (
             "selector",
@@ -157,12 +162,17 @@ def tune_and_evaluate():
         ),
         (
             "model",
-            LGBMClassifier(
-                random_state=RANDOM_STATE,
-                subsample_freq=1,
-                n_jobs=-1,
-                verbose=-1,
-                **best_model_params,
+            CalibratedClassifierCV(
+                LGBMClassifier(
+                    random_state=RANDOM_STATE,
+                    subsample_freq=1,
+                    n_jobs=-1,
+                    verbose=-1,
+                    **best_model_params,
+                ),
+                method="sigmoid",
+                cv=cv,
+                ensemble=False,
             ),
         ),
     ])
@@ -197,6 +207,7 @@ def tune_and_evaluate():
             "selected_features": selected_features,
         },
         "params": best_model_params,
+        "calibration": "sigmoid (CalibratedClassifierCV, ensemble=False)",
         "cv_pr_auc": round(best_cv_ap, 4),
         "threshold": threshold,
         "threshold_selection": th_info,

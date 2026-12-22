@@ -94,7 +94,7 @@ CV PR-AUC adalah dasar pemilihan model. Kolom threshold dan metrik @ threshold h
 
 | Model | Fitur | Konfigurasi Terbaik | **CV PR-AUC** | Threshold | Recall CV | Precision CV | *False alarm* CV |
 |---|---|---|---|---|---|---|---|
-| LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced` | **0,4749** | 0,0005 | 0,7102 | 0,3173 | 269 |
+| LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced`, kalibrasi sigmoid | **0,4749** | 0,0916 | 0,7102 | 0,3222 | 263 |
 | Random Forest | Semua (94) | `n_estimators=200`, `max_depth=20`, `min_samples_leaf=5`, `max_features=sqrt`, `class_weight=None` | 0,4420 | 0,1464 | 0,7045 | 0,3272 | 255 |
 | SVM (RBF) | Semua (94) | `QuantileTransformer`, `C=0.1`, `gamma=0.005`, `class_weight=balanced` | 0,3972 | 0,1182 | 0,7045 | 0,2725 | 331 |
 
@@ -103,13 +103,13 @@ CV PR-AUC adalah dasar pemilihan model. Kolom threshold dan metrik @ threshold h
 ### 4.3 Hasil Data Test (Threshold Kelompok) — Hanya Pelaporan
 | Model | Threshold | PR-AUC | ROC-AUC | F1 | Recall | Precision | Accuracy | Bangkrut tertangkap | *False alarm* |
 |---|---|---|---|---|---|---|---|---|---|
-| LightGBM | 0,0005 | 0,5546 | 0,9576 | 0,4521 | 0,7500 | 0,3235 | 0,9413 | 33 / 44 | 69 |
+| LightGBM | 0,0916 | 0,5546 | 0,9576 | 0,4638 | 0,7273 | 0,3404 | 0,9457 | 32 / 44 | 62 |
 | Random Forest | 0,1464 | 0,5233 | 0,9520 | 0,4706 | 0,7273 | 0,3478 | 0,9472 | 32 / 44 | 60 |
 | SVM (RBF) | 0,1182 | 0,4478 | 0,9504 | 0,4294 | 0,7955 | 0,2941 | 0,9318 | 35 / 44 | 84 |
 
 Data test berisi 1.364 perusahaan (44 bangkrut). Recall test ketiga model ≥ 70%, sehingga threshold yang dipilih dari CV bertahan di data baru. Rincian per tahap (*baseline* → *tuned* → *tuned + threshold*) tersedia di `models/*_tuned_config.json` dan tab **Perbandingan Model** di aplikasi Streamlit.
 
 ### 4.4 Model Final
-> **LightGBM** — CV PR-AUC tertinggi (0,4749, dibanding Random Forest 0,4420 dan SVM 0,3972), sesuai aturan 4.1. Dipakai dengan threshold **0,0005** (Recall CV ≥ 70%).
+> **LightGBM** — CV PR-AUC tertinggi (0,4749, dibanding Random Forest 0,4420 dan SVM 0,3972), sesuai aturan 4.1. Dipakai dengan threshold **0,0916** (Recall CV ≥ 70%).
 >
-> Catatan: threshold LightGBM sangat kecil karena probabilitasnya tidak terkalibrasi (banyak perusahaan bangkrut diberi probabilitas mendekati nol). Peringkat risikonya tetap terbaik (PR-AUC tertinggi), tetapi angka probabilitasnya tidak bisa dibaca langsung sebagai "peluang bangkrut". Perbaikan yang direncanakan: kalibrasi dengan `CalibratedClassifierCV`.
+> Catatan kalibrasi: probabilitas LightGBM mentah *overconfident* (banyak perusahaan bangkrut diberi probabilitas mendekati nol), sehingga sebelum kalibrasi threshold-nya jatuh ke 0,0005. Model final karena itu dibungkus `CalibratedClassifierCV(method="sigmoid", ensemble=False)`, sama seperti SVM. Pemetaan sigmoid bersifat monoton, jadi urutan risiko dan PR-AUC/ROC-AUC tidak berubah; yang dibetulkan hanya skala probabilitasnya (threshold 0,0005 → 0,0916, *false alarm* test 69 → 62).
