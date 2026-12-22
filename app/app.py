@@ -10,7 +10,7 @@ for p in (str(ROOT_DIR), str(APP_DIR)):
         sys.path.insert(0, p)
 
 from services import KEY_FEATURES, MODEL_SPECS, load_model_registry, load_reference_data  # noqa: E402
-from views import render_comparison_tab, render_csv_tab, render_eda_tab, render_manual_tab  # noqa: E402
+from views import MODEL_COLORS, render_comparison_tab, render_csv_tab, render_eda_tab, render_manual_tab  # noqa: E402
 
 st.set_page_config(
     page_title="Early Warning System — Prediksi Kebangkrutan",
@@ -52,11 +52,15 @@ def render_sidebar(registry, n_all_features):
         for spec in MODEL_SPECS:
             e = registry[spec["key"]]
             badge = (
-                '<span style="color:#6EE7B7; font-weight:700;">● Aktif</span>' if e["ready"]
-                else '<span style="color:#FBBF24; font-weight:700;">● Config</span>' if e["has_config"]
-                else '<span style="color:#94A3B8;">○ Belum</span>'
+                '<span style="color:#047857; font-weight:700;">● Aktif</span>' if e["ready"]
+                else '<span style="color:#B45309; font-weight:700;">● Config</span>' if e["has_config"]
+                else '<span style="color:#64748B;">○ Belum</span>'
             )
-            pills += f'<div class="model-pill"><span>{spec["name"]}</span>{badge}</div>'
+            dot = MODEL_COLORS.get(spec["key"], "#64748B")
+            pills += (
+                f'<div class="model-pill" style="border-color:{dot}55;">'
+                f'<span><span class="model-dot" style="background:{dot};"></span>{spec["name"]}</span>{badge}</div>'
+            )
         st.markdown(pills, unsafe_allow_html=True)
         st.divider()
 
@@ -88,16 +92,18 @@ def main():
     active = render_sidebar(registry, len(ref["feature_cols"]))
 
     active_badge = (
-        f'<span class="badge badge-ok">● Model Aktif: {active["name"]}</span>' if active["ready"]
+        f'<span class="badge badge-model" style="background:{MODEL_COLORS.get(active["key"], "#10B981")}26; '
+        f'color:{MODEL_COLORS.get(active["key"], "#047857")}; border-color:{MODEL_COLORS.get(active["key"], "#10B981")}80;">'
+        f'● Model Aktif: {active["name"]}</span>' if active["ready"]
         else f'<span class="badge">⏳ {active["name"]}: Menunggu Model</span>'
     )
     thresh_badge = (
-        f'<span class="badge badge-neutral">Threshold CV {float(active["config"]["threshold"]) * 100:.2f}%</span>'
+        f'<span class="badge badge-amber">Threshold CV {float(active["config"]["threshold"]) * 100:.2f}%</span>'
         if active["ready"] else ""
     )
     st.markdown(
         f'<div class="hero-box">'
-        f'<div class="hero-title">📊 Early Warning System — Prediksi Kebangkrutan Perusahaan</div>'
+        f'<div class="hero-title">📊 <span class="hero-grad">Early Warning System — Prediksi Kebangkrutan Perusahaan</span></div>'
         f'<div class="hero-sub">Deteksi dini risiko finansial berbasis rasio keuangan (UCI Taiwanese Bankruptcy Dataset, 6.819 perusahaan).</div>'
         f'<div class="badge-row">{active_badge}{thresh_badge}'
         f'<span class="badge badge-neutral">3 Model: LightGBM · RF · SVM</span>'
