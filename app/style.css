@@ -1,41 +1,7 @@
 .block-container {
     padding: 1.4rem 2rem 2.2rem 2rem;
-    max-width: 1440px !important;
-    margin: 0 auto;
+    max-width: 100% !important;
 }
-section[data-testid="stSidebar"] { border-right: 1px solid #1F2633; }
-
-/* Tab utama lebih tegas */
-div[data-testid="stTabs"] button[data-baseweb="tab"] { padding: 0.55rem 1rem; }
-div[data-testid="stTabs"] button[data-baseweb="tab"] p { font-weight: 600; font-size: 0.95rem; }
-div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] p { color: #FF7A45; }
-
-div[data-testid="stDataFrame"] { border: 1px solid #262E3D; border-radius: 10px; overflow: hidden; }
-div[data-testid="stExpander"] details { border-radius: 12px; border-color: #262E3D; }
-section[data-testid="stSidebar"] div[data-testid="stMetric"] { padding: 0.55rem 0.7rem; }
-section[data-testid="stSidebar"] div[data-testid="stMetricValue"] { font-size: 1.25rem; }
-
-/* Kartu model final (tab Perbandingan) */
-.final-card {
-    background: linear-gradient(135deg, rgba(255, 122, 69, 0.18), rgba(255, 122, 69, 0.04));
-    border: 1px solid rgba(255, 122, 69, 0.55);
-    border-radius: 14px;
-    padding: 1.15rem 1.3rem;
-    margin-bottom: 0.9rem;
-    min-height: 232px;
-}
-.final-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700; color: #FFA27B; }
-.final-name { font-size: clamp(1.6rem, 2.6vw, 2.1rem); font-weight: 800; color: #F8FAFC; line-height: 1.15; margin: 0.15rem 0 0.35rem; }
-.final-sub { color: #CBD5E1; font-size: 0.88rem; margin-bottom: 0.85rem; }
-.final-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
-.final-stats div { background: rgba(14, 17, 23, 0.55); border: 1px solid #262E3D; border-radius: 10px; padding: 0.55rem 0.7rem; }
-.final-stats b { display: block; font-size: 1.15rem; color: #F8FAFC; }
-.final-stats span { font-size: 0.72rem; color: #94A3B8; }
-.final-height { min-height: 232px; }
-.cmp-row { margin-bottom: 0.85rem; }
-.cmp-row .ratio-top { font-size: 0.9rem; }
-.cmp-track { height: 14px; }
-@media (max-width: 640px) { .final-stats { grid-template-columns: 1fr; } }
 div[data-testid="stButton"],
 div[data-testid="stFormSubmitButton"],
 div[data-testid="stDownloadButton"] { width: 100% !important; }

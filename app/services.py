@@ -65,12 +65,6 @@ def load_model_registry():
     return registry
 
 
-def pick_final_model(registry):
-    """Model final = CV PR-AUC tertinggi (README 4.1), hanya di antara model yang siap."""
-    ready = [k for k, e in registry.items() if e["ready"] and e["config"].get("cv_pr_auc") is not None]
-    return max(ready, key=lambda k: registry[k]["config"]["cv_pr_auc"]) if ready else None
-
-
 @st.cache_data
 def load_reference_data():
     df = load_raw_data()
@@ -101,8 +95,6 @@ def load_reference_data():
         "sample_healthy": sample_healthy,
         "sample_bankrupt": sample_bankrupt,
         "csv_template": csv_template,
-        "n_test": int(len(y_test)),
-        "n_test_pos": int(y_test.sum()),
     }
 
 
