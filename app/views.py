@@ -18,6 +18,23 @@ from services import (
 )
 
 
+# Warna identitas tiap model (dipakai di sidebar, kartu, tabel, dan grafik)
+MODEL_COLORS = {"lgbm": "#4F46E5", "rf": "#0D9488", "svm": "#9333EA"}
+MODEL_NAME_COLORS = {"LightGBM": "#4F46E5", "Random Forest": "#0D9488", "SVM": "#9333EA", "SVM (SVC)": "#9333EA"}
+BEST_CELL_CSS = "background-color: rgba(13, 148, 136, 0.14); color: #0F766E; font-weight: 700;"
+
+
+def _rgba(hex_color, alpha):
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r}, {g}, {b}, {alpha})"
+
+
+def _color_model_name(val):
+    c = MODEL_NAME_COLORS.get(str(val))
+    return f"color: {c}; font-weight: 700;" if c else ""
+
+
 def fill_preset(row_series, profile_name):
     st.session_state["base_profile"] = profile_name
     st.session_state["last_prediction"] = None
@@ -40,27 +57,27 @@ def _plot_percentile_bar_chart(diag_rows):
     colors = [r["color"] for r in highlight]
 
     fig, ax = plt.subplots(figsize=(6.5, 3.6), dpi=150)
-    fig.patch.set_facecolor("#161B22")
-    ax.set_facecolor("#161B22")
+    fig.patch.set_facecolor("#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
 
     y_pos = np.arange(len(labels))
     bars = ax.barh(y_pos, pcts, color=colors, height=0.58, edgecolor="none", zorder=3)
 
     # Garis vertikal median industri & grid halus
-    ax.axvline(50, color="#94A3B8", linestyle="--", linewidth=1.1, alpha=0.85, zorder=2)
-    ax.grid(axis="x", color="#262E3D", linestyle=":", linewidth=0.8, zorder=1)
+    ax.axvline(50, color="#64748B", linestyle="--", linewidth=1.1, alpha=0.85, zorder=2)
+    ax.grid(axis="x", color="#E2E8F0", linestyle=":", linewidth=0.8, zorder=1)
 
     ax.set_yticks(y_pos)
-    ax.set_yticklabels(labels, color="#E2E8F0", fontsize=8.8, fontweight="medium")
+    ax.set_yticklabels(labels, color="#1E293B", fontsize=8.8, fontweight="medium")
     ax.invert_yaxis()
     ax.set_xlim(0, 114)
-    ax.set_xlabel("Posisi Persentil di Dataset UCI (%)", color="#94A3B8", fontsize=8.5, labelpad=6)
-    ax.tick_params(axis="x", colors="#94A3B8", labelsize=8)
+    ax.set_xlabel("Posisi Persentil di Dataset UCI (%)", color="#64748B", fontsize=8.5, labelpad=6)
+    ax.tick_params(axis="x", colors="#64748B", labelsize=8)
 
     for spine in ("top", "right"):
         ax.spines[spine].set_visible(False)
     for spine in ("left", "bottom"):
-        ax.spines[spine].set_color("#262E3D")
+        ax.spines[spine].set_color("#E2E8F0")
 
     for bar, pct in zip(bars, pcts):
         ax.text(
@@ -69,12 +86,12 @@ def _plot_percentile_bar_chart(diag_rows):
             f"P{pct:.0f}",
             va="center",
             ha="left",
-            color="#F8FAFC",
+            color="#0F172A",
             fontsize=8.5,
             fontweight="bold",
         )
 
-    ax.text(51.5, -0.58, "Median (P50)", color="#94A3B8", fontsize=7.5, va="bottom")
+    ax.text(51.5, -0.58, "Median (P50)", color="#64748B", fontsize=7.5, va="bottom")
 
     legend_handles = [
         mpatches.Patch(color="#10B981", label="Aman"),
@@ -88,14 +105,14 @@ def _plot_percentile_bar_chart(diag_rows):
         ncol=3,
         frameon=False,
         fontsize=7.8,
-        labelcolor="#CBD5E1",
+        labelcolor="#475569",
         handlelength=1.0,
         columnspacing=1.2,
     )
 
     ax.set_title(
         "Posisi Rasio Perusahaan vs 6.819 Perusahaan UCI",
-        color="#F8FAFC",
+        color="#0F172A",
         fontsize=9.5,
         fontweight="bold",
         loc="left",
@@ -137,13 +154,25 @@ def _render_parameter_cutoff_table(pred_values=None):
             item["Input Perusahaan"] = f"{val:.4f}"
             item["Status Parameter"] = "🔴 Zona Bangkrut" if is_danger else "🟢 Zona Sehat"
 
-        item["F1 LGBM"] = f"{r['models']['lgbm']['f1']:.4f}"
-        item["F1 RF"] = f"{r['models']['rf']['f1']:.4f}"
-        item["F1 SVM"] = f"{r['models']['svm']['f1']:.4f}"
+        item["F1 LGBM"] = float(r["models"]["lgbm"]["f1"])
+        item["F1 RF"] = float(r["models"]["rf"]["f1"])
+        item["F1 SVM"] = float(r["models"]["svm"]["f1"])
         item["Model Terbaik"] = r["models"]["best_model"]
         table_data.append(item)
 
-    st.dataframe(pd.DataFrame(table_data), hide_index=True, use_container_width=True)
+    f1_cols = ["F1 LGBM", "F1 RF", "F1 SVM"]
+    df = pd.DataFrame(table_data)
+    styler = (
+        df.style.format({c: "{:.4f}" for c in f1_cols})
+        .highlight_max(subset=f1_cols, axis=1, props=BEST_CELL_CSS)
+        .map(_color_model_name, subset=["Model Terbaik"])
+    )
+    if "Status Parameter" in df.columns:
+        styler = styler.map(
+            lambda v: "color: #B91C1C; font-weight: 700;" if "Bangkrut" in str(v) else "color: #047857; font-weight: 700;",
+            subset=["Status Parameter"],
+        )
+    st.dataframe(styler, hide_index=True, use_container_width=True)
 
 def _render_result_panel(pred_data, ref):
     proba, threshold = pred_data["proba"], pred_data["threshold"]
@@ -155,29 +184,29 @@ def _render_result_panel(pred_data, ref):
     if is_bankrupt:
         st.markdown(
             f'<div class="status-card status-danger">'
-            f'<div class="status-label" style="color:#FCA5A5;">⚠️ PERINGATAN DINI · {pred_data["model_name"]}</div>'
-            f'<div class="status-heading" style="color:#FEF2F2;">BERISIKO BANGKRUT</div>'
-            f'<div style="color:#FECACA; font-size:0.89rem;">Probabilitas <b>{pct_proba:.2f}%</b> melewati ambang batas (<b>{pct_thresh:.2f}%</b>). '
+            f'<div class="status-label" style="color:#B91C1C;">⚠️ PERINGATAN DINI · {pred_data["model_name"]}</div>'
+            f'<div class="status-heading" style="color:#7F1D1D;">BERISIKO BANGKRUT</div>'
+            f'<div style="color:#991B1B; font-size:0.89rem;">Probabilitas <b>{pct_proba:.2f}%</b> melewati ambang batas (<b>{pct_thresh:.2f}%</b>). '
             f'Perlu peninjauan mendalam pada struktur utang, profitabilitas, dan arus kas.</div></div>',
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
             f'<div class="status-card status-safe">'
-            f'<div class="status-label" style="color:#6EE7B7;">✅ KONDISI STABIL · {pred_data["model_name"]}</div>'
-            f'<div class="status-heading" style="color:#ECFDF5;">TIDAK BANGKRUT (SEHAT)</div>'
-            f'<div style="color:#A7F3D0; font-size:0.89rem;">Probabilitas <b>{pct_proba:.2f}%</b> berada di bawah ambang batas (<b>{pct_thresh:.2f}%</b>). '
+            f'<div class="status-label" style="color:#047857;">✅ KONDISI STABIL · {pred_data["model_name"]}</div>'
+            f'<div class="status-heading" style="color:#064E3B;">TIDAK BANGKRUT (SEHAT)</div>'
+            f'<div style="color:#065F46; font-size:0.89rem;">Probabilitas <b>{pct_proba:.2f}%</b> berada di bawah ambang batas (<b>{pct_thresh:.2f}%</b>). '
             f'Rasio keuangan secara umum berada pada zona aman.</div></div>',
             unsafe_allow_html=True,
         )
 
-    status_color = "#FCA5A5" if is_bankrupt else "#6EE7B7"
+    status_color = "#B91C1C" if is_bankrupt else "#047857"
     status_text = "Berisiko" if is_bankrupt else "Sehat"
     st.markdown(
         f'<div class="kpi-grid">'
-        f'<div class="kpi-card"><div class="kpi-label">Probabilitas Bangkrut</div><div class="kpi-val">{pct_proba:.2f}%</div><div class="kpi-sub">Output probabilitas model</div></div>'
-        f'<div class="kpi-card"><div class="kpi-label">Threshold Optimal (CV)</div><div class="kpi-val">{pct_thresh:.2f}%</div><div class="kpi-sub">Batas klasifikasi risiko</div></div>'
-        f'<div class="kpi-card"><div class="kpi-label">Status & Level Risiko</div><div class="kpi-val" style="color:{status_color};">{status_text}</div><div class="kpi-sub">Tingkat risiko: {risk_tier}</div></div>'
+        f'<div class="kpi-card {"kpi-risk" if is_bankrupt else "kpi-safe"}"><div class="kpi-label">Probabilitas Bangkrut</div><div class="kpi-val">{pct_proba:.2f}%</div><div class="kpi-sub">Output probabilitas model</div></div>'
+        f'<div class="kpi-card kpi-thresh"><div class="kpi-label">Threshold Optimal (CV)</div><div class="kpi-val">{pct_thresh:.2f}%</div><div class="kpi-sub">Batas klasifikasi risiko</div></div>'
+        f'<div class="kpi-card kpi-model"><div class="kpi-label">Status & Level Risiko</div><div class="kpi-val" style="color:{status_color};">{status_text}</div><div class="kpi-sub">Tingkat risiko: {risk_tier}</div></div>'
         f'</div>',
         unsafe_allow_html=True,
     )
@@ -185,11 +214,11 @@ def _render_result_panel(pred_data, ref):
     fill_w = min(max(pct_proba, 1.5 if pct_proba > 0 else 0.0), 100.0)
     st.markdown(
         f'<div class="panel-box">'
-        f'<div style="display:flex; justify-content:space-between; font-size:0.82rem; color:#CBD5E1;">'
-        f'<span><b>Skala Probabilitas Risiko</b></span><span style="color:#FBBF24;">▲ Batas Threshold ({pct_thresh:.2f}%)</span></div>'
+        f'<div style="display:flex; justify-content:space-between; font-size:0.82rem; color:#475569;">'
+        f'<span><b>Skala Probabilitas Risiko</b></span><span style="color:#B45309;">▲ Batas Threshold ({pct_thresh:.2f}%)</span></div>'
         f'<div class="gauge-track"><div class="gauge-fill" style="width:{fill_w:.2f}%; background:{bar_color};"></div>'
         f'<div class="gauge-thresh" style="left:{pct_thresh:.2f}%;"></div></div>'
-        f'<div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#8B949E;">'
+        f'<div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#64748B;">'
         f'<span>0% (Aman)</span><span>50%</span><span>100% (Risiko Maks)</span></div></div>',
         unsafe_allow_html=True,
     )
@@ -228,9 +257,9 @@ def render_manual_tab(active, ref):
         st.caption("Pilih tombol preset dari data *test*, atau masukkan rasio manual sesuai skala dataset UCI.")
 
         b1, b2, b3 = st.columns(3, gap="small")
-        b1.button("✅ Contoh Sehat", on_click=fill_preset, args=(ref["sample_healthy"], "sehat"))
-        b2.button("⚠️ Contoh Bangkrut", on_click=fill_preset, args=(ref["sample_bankrupt"], "bangkrut"))
-        b3.button("🧹 Kosongkan Form", on_click=clear_form)
+        b1.button("✅ Contoh Sehat", key="btn_sehat", on_click=fill_preset, args=(ref["sample_healthy"], "sehat"))
+        b2.button("⚠️ Contoh Bangkrut", key="btn_bangkrut", on_click=fill_preset, args=(ref["sample_bankrupt"], "bangkrut"))
+        b3.button("🧹 Kosongkan Form", key="btn_kosong", on_click=clear_form)
 
         with st.form("bankruptcy_form"):
             parsed_inputs = {}
@@ -288,8 +317,8 @@ def render_manual_tab(active, ref):
         else:
             st.markdown(
                 '<div class="status-card status-idle"><div style="font-size:2.2rem; margin-bottom:0.4rem;">🎯</div>'
-                '<div style="font-size:1.05rem; font-weight:700; color:#E2E8F0; margin-bottom:0.35rem;">Siap Menganalisis Risiko</div>'
-                '<div style="color:#94A3B8; font-size:0.88rem;">Klik preset di kiri atau ketik 10 rasio keuangan, lalu tekan <b>Jalankan Analisis Risiko</b>.</div></div>',
+                '<div style="font-size:1.05rem; font-weight:700; color:#1E293B; margin-bottom:0.35rem;">Siap Menganalisis Risiko</div>'
+                '<div style="color:#64748B; font-size:0.88rem;">Klik preset di kiri atau ketik 10 rasio keuangan, lalu tekan <b>Jalankan Analisis Risiko</b>.</div></div>',
                 unsafe_allow_html=True,
             )
 
@@ -391,7 +420,48 @@ def render_comparison_tab(registry):
             "Threshold": round(cfg["threshold"], 4) if "threshold" in cfg else "-",
         })
 
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    # Kartu ringkasan per model; model dengan CV PR-AUC tertinggi diberi penanda
+    cv_scores = {
+        s["key"]: (registry[s["key"]]["config"] or {}).get("cv_pr_auc")
+        for s in MODEL_SPECS if registry[s["key"]]["ready"]
+    }
+    cv_scores = {k: v for k, v in cv_scores.items() if isinstance(v, (int, float))}
+    top_key = max(cv_scores, key=cv_scores.get) if cv_scores else None
+    cards = '<div class="model-grid">'
+    for spec in MODEL_SPECS:
+        entry = registry[spec["key"]]
+        cfg = entry["config"] or {}
+        if not entry["ready"]:
+            continue
+        col = MODEL_COLORS.get(spec["key"], "#64748B")
+        te = cfg.get("test_evaluation", {}).get("tuned_th_optimal", {})
+        final_tag = '<span class="model-final">⭐ CV PR-AUC Tertinggi</span>' if spec["key"] == top_key else ""
+        stats = [
+            ("CV PR-AUC", f"{cfg.get('cv_pr_auc', 0):.4f}"),
+            ("Threshold", f"{float(cfg['threshold']):.4f}"),
+            ("Recall test", f"{te.get('recall', 0) * 100:.1f}%"),
+            ("Precision test", f"{te.get('precision', 0):.3f}"),
+        ]
+        cards += (
+            f'<div class="model-card" style="background: linear-gradient(150deg, {_rgba(col, 0.24)}, #FFFFFF 72%); border-color: {_rgba(col, 0.55)};">'
+            f'<div class="model-card-head"><span class="model-card-name" style="color:{col};">{entry["name"]}</span>{final_tag}</div>'
+            '<div class="model-stats">'
+            + "".join(f'<div><div class="model-stat-label">{lbl}</div><div class="model-stat-val">{val}</div></div>' for lbl, val in stats)
+            + "</div></div>"
+        )
+    st.markdown(cards + "</div>", unsafe_allow_html=True)
+
+    df_cmp = pd.DataFrame(rows)
+    metric_cols = ["CV PR-AUC", "Test PR-AUC", "Test ROC-AUC", "F1-Score", "Recall", "Precision"]
+    for c in metric_cols + ["Threshold"]:
+        df_cmp[c] = pd.to_numeric(df_cmp[c], errors="coerce")
+    st.dataframe(
+        df_cmp.style.format({c: "{:.4f}" for c in metric_cols + ["Threshold"]}, na_rep="-")
+        .highlight_max(subset=metric_cols, props=BEST_CELL_CSS)
+        .map(_color_model_name, subset=["Model"]),
+        hide_index=True,
+    )
+    st.caption("Sel berwarna hijau-teal = nilai terbaik di kolom tersebut.")
     if ready_count < len(MODEL_SPECS):
         missing = " / ".join(
             f"`{s['model_file']}`" for s in MODEL_SPECS if not registry[s["key"]]["ready"]
@@ -416,7 +486,12 @@ def render_comparison_tab(registry):
         if not (cfg and "test_evaluation" in cfg):
             continue
 
-        st.markdown(f"#### Detail Eksperimen — {entry['name']}")
+        m_col = MODEL_COLORS.get(spec["key"], "#EA580C")
+        st.markdown(
+            f'<div class="exp-head"><span class="exp-chip" style="background:{m_col};"></span>'
+            f'<span style="color:{m_col};">Detail Eksperimen — {entry["name"]}</span></div>',
+            unsafe_allow_html=True,
+        )
         c_fs, c_tune = st.columns([1.0, 1.35], gap="large")
 
         with c_fs:
@@ -427,7 +502,7 @@ def render_comparison_tab(registry):
                 html_fs = '<div class="panel-box"><div class="panel-title">Eksperimen Seleksi Fitur (5-Fold CV PR-AUC)</div>'
                 for exp in fs_exps:
                     is_best = exp["label"] == best_lbl
-                    col_bar = "#FF7A45" if is_best else "#475569"
+                    col_bar = m_col if is_best else "#CBD5E1"
                     tag = " ⭐ Terbaik (CV)" if is_best else ""
                     html_fs += (
                         f'<div class="ratio-row"><div class="ratio-top">'
@@ -453,7 +528,12 @@ def render_comparison_tab(registry):
                 for lbl, m in stages if m
             ]
             st.markdown("**Perbandingan Sebelum vs Sesudah Tuning (Data Test)**")
-            st.dataframe(pd.DataFrame(stage_rows), hide_index=True)
+            stage_cols = ["PR-AUC", "ROC-AUC", "F1-Score", "Recall", "Precision", "Accuracy"]
+            st.dataframe(
+                pd.DataFrame(stage_rows).style.format({c: "{:.4f}" for c in stage_cols})
+                .highlight_max(subset=stage_cols, props=BEST_CELL_CSS),
+                hide_index=True,
+            )
 
 
 def render_eda_tab():
