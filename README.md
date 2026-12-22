@@ -83,29 +83,33 @@ Buka `http://localhost:8501`. Model yang `.pkl`-nya belum ada akan berstatus **M
 ### 4.1 Aturan Pemilihan Model Final
 Kelas bangkrut hanya 3,23%, sehingga *Accuracy* tidak dipakai (model yang selalu menebak "tidak bangkrut" sudah mendapat 96,77%). Aturan yang disepakati kelompok:
 
-1. **Metrik utama: CV PR-AUC (*Average Precision*) tertinggi** — rata-rata 5-*fold* Stratified CV pada **data latih**. PR-AUC fokus pada kemampuan menangkap kelas minoritas (bangkrut).
-2. **Jika selisih CV PR-AUC tipis** (< ±1 standar deviasi CV, ±0,05): pilih model dengan **F1 CV pada threshold optimal** lebih tinggi; jika masih seimbang, utamakan **Recall** — untuk sistem peringatan dini, satu perusahaan bangkrut yang lolos lebih mahal daripada satu *false alarm*.
+1. **Model final = CV PR-AUC (*Average Precision*) tertinggi** — rata-rata 5-*fold* Stratified CV pada **data latih**. PR-AUC fokus pada kemampuan menangkap kelas minoritas (bangkrut) dan **tidak bergantung pada threshold**, sehingga membandingkan kemampuan dasar model secara adil.
+2. **Threshold bukan dasar pemilihan model.** Threshold ditentukan *setelah* model terpilih, sebagai titik operasional sistem peringatan dini (lihat protokol di bawah).
 3. **Data test hanya untuk pelaporan akhir**, tidak dipakai untuk memilih model maupun threshold (mencegah *data leakage*).
 
-Protokol yang sama untuk ketiga model: split stratified 80:20 (`RANDOM_STATE = 42`), seleksi fitur di dalam `Pipeline` per *fold* CV, `RandomizedSearchCV` 30 iterasi dengan *scoring* `average_precision`, lalu threshold dipilih dari F1 maksimum pada prediksi CV data latih.
+Protokol yang sama untuk ketiga model: split stratified 80:20 (`RANDOM_STATE = 42`), seleksi fitur di dalam `Pipeline` per *fold* CV, `RandomizedSearchCV` 30 iterasi dengan *scoring* `average_precision`, lalu threshold dipilih dari prediksi CV data latih: **Precision tertinggi di antara threshold dengan Recall ≥ 70%** (`MIN_RECALL` di `src/config.py`, fungsi `pilih_threshold` di `src/evaluate.py`).
 
 ### 4.2 Hasil Validasi (5-Fold CV, Data Latih) — Dasar Pemilihan
-| Model | Fitur | Konfigurasi Terbaik | CV PR-AUC | Threshold | F1 CV @ Threshold |
-|---|---|---|---|---|---|
-| LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced` | **0,4749** | 0,1798 | 0,5016 |
-| Random Forest | Semua (94) | `n_estimators=200`, `max_depth=20`, `min_samples_leaf=5`, `max_features=sqrt`, `class_weight=None` | 0,4420 | 0,1464 | 0,4468 |
-| SVM (RBF) | Semua (94) | `QuantileTransformer`, `C=0.1`, `gamma=0.005`, `class_weight=balanced` | 0,3972 | 0,1789 | 0,4348 |
+CV PR-AUC adalah dasar pemilihan model. Kolom threshold dan metrik @ threshold hanya menunjukkan titik operasional tiap model (Recall CV ≥ 70%), bukan dasar pemilihan.
 
-### 4.3 Hasil Data Test (Threshold Optimal) — Hanya Pelaporan
-| Model | PR-AUC | ROC-AUC | F1 | Recall | Precision | Accuracy |
-|---|---|---|---|---|---|---|
-| LightGBM | 0,5546 | 0,9576 | 0,5128 | 0,4545 | 0,5882 | 0,9721 |
-| Random Forest | 0,5233 | 0,9520 | 0,4706 | 0,7273 | 0,3478 | 0,9472 |
-| SVM (RBF) | 0,4478 | 0,9504 | 0,4032 | 0,5682 | 0,3125 | 0,9457 |
+| Model | Fitur | Konfigurasi Terbaik | **CV PR-AUC** | Threshold | Recall CV | Precision CV | *False alarm* CV |
+|---|---|---|---|---|---|---|---|
+| LightGBM | Semua (94) | `n_estimators=300`, `learning_rate=0.1`, `num_leaves=31`, `max_depth=10`, `min_child_samples=50`, `colsample_bytree=0.8`, `class_weight=balanced` | **0,4749** | 0,0005 | 0,7102 | 0,3173 | 269 |
+| Random Forest | Semua (94) | `n_estimators=200`, `max_depth=20`, `min_samples_leaf=5`, `max_features=sqrt`, `class_weight=None` | 0,4420 | 0,1464 | 0,7045 | 0,3272 | 255 |
+| SVM (RBF) | Semua (94) | `QuantileTransformer`, `C=0.1`, `gamma=0.005`, `class_weight=balanced` | 0,3972 | 0,1182 | 0,7045 | 0,2725 | 331 |
 
-Data test berisi 1.364 perusahaan (44 bangkrut). Rincian per tahap (*baseline* → *tuned* → *tuned + threshold*) tersedia di `models/*_tuned_config.json` dan tab **Perbandingan Model** di aplikasi Streamlit.
+*False alarm* CV dihitung dari 5.279 perusahaan sehat di data latih.
+
+### 4.3 Hasil Data Test (Threshold Kelompok) — Hanya Pelaporan
+| Model | Threshold | PR-AUC | ROC-AUC | F1 | Recall | Precision | Accuracy | Bangkrut tertangkap | *False alarm* |
+|---|---|---|---|---|---|---|---|---|---|
+| LightGBM | 0,0005 | 0,5546 | 0,9576 | 0,4521 | 0,7500 | 0,3235 | 0,9413 | 33 / 44 | 69 |
+| Random Forest | 0,1464 | 0,5233 | 0,9520 | 0,4706 | 0,7273 | 0,3478 | 0,9472 | 32 / 44 | 60 |
+| SVM (RBF) | 0,1182 | 0,4478 | 0,9504 | 0,4294 | 0,7955 | 0,2941 | 0,9318 | 35 / 44 | 84 |
+
+Data test berisi 1.364 perusahaan (44 bangkrut). Recall test ketiga model ≥ 70%, sehingga threshold yang dipilih dari CV bertahan di data baru. Rincian per tahap (*baseline* → *tuned* → *tuned + threshold*) tersedia di `models/*_tuned_config.json` dan tab **Perbandingan Model** di aplikasi Streamlit.
 
 ### 4.4 Model Final
-> **Belum diputuskan** — menunggu hasil Random Forest dengan protokol yang sama.
+> **LightGBM** — CV PR-AUC tertinggi (0,4749, dibanding Random Forest 0,4420 dan SVM 0,3972), sesuai aturan 4.1. Dipakai dengan threshold **0,0005** (Recall CV ≥ 70%).
 >
-> Sementara: **LightGBM** unggul atas SVM pada CV PR-AUC (0,4749 vs 0,3972; selisih > 1 std), sehingga menurut aturan 4.1 LightGBM menjadi kandidat terkuat sampai hasil Random Forest masuk.
+> Catatan: threshold LightGBM sangat kecil karena probabilitasnya tidak terkalibrasi (banyak perusahaan bangkrut diberi probabilitas mendekati nol). Peringkat risikonya tetap terbaik (PR-AUC tertinggi), tetapi angka probabilitasnya tidak bisa dibaca langsung sebagai "peluang bangkrut". Perbaikan yang direncanakan: kalibrasi dengan `CalibratedClassifierCV`.
