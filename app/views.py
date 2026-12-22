@@ -12,6 +12,7 @@ from services import (
     FIGURES_DIR,
     KEY_FEATURES,
     MODEL_SPECS,
+    ROOT_DIR,
     build_ratio_diagnostics,
     predict_proba_safe,
     validate_manual_inputs,
@@ -143,7 +144,7 @@ def _render_parameter_cutoff_table(pred_values=None):
         item["Model Terbaik"] = r["models"]["best_model"]
         table_data.append(item)
 
-    st.dataframe(pd.DataFrame(table_data), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(table_data), hide_index=True, width="stretch")
 
 def _render_result_panel(pred_data, ref):
     proba, threshold = pred_data["proba"], pred_data["threshold"]
@@ -176,7 +177,7 @@ def _render_result_panel(pred_data, ref):
     st.markdown(
         f'<div class="kpi-grid">'
         f'<div class="kpi-card"><div class="kpi-label">Probabilitas Bangkrut</div><div class="kpi-val">{pct_proba:.2f}%</div><div class="kpi-sub">Output probabilitas model</div></div>'
-        f'<div class="kpi-card"><div class="kpi-label">Threshold Optimal (CV)</div><div class="kpi-val">{pct_thresh:.2f}%</div><div class="kpi-sub">Batas klasifikasi risiko</div></div>'
+        f'<div class="kpi-card"><div class="kpi-label">Threshold Model</div><div class="kpi-val">{pct_thresh:.2f}%</div><div class="kpi-sub">Recall CV ≥ 70%, precision tertinggi</div></div>'
         f'<div class="kpi-card"><div class="kpi-label">Status & Level Risiko</div><div class="kpi-val" style="color:{status_color};">{status_text}</div><div class="kpi-sub">Tingkat risiko: {risk_tier}</div></div>'
         f'</div>',
         unsafe_allow_html=True,
@@ -355,7 +356,15 @@ def render_csv_tab(active, ref):
         "Threshold (%)": round(threshold * 100, 2),
         "Prediksi": np.where(preds == 1, "⚠️ Berisiko Bangkrut", "✅ Tidak Bangkrut (Sehat)"),
     })
-    st.dataframe(result_df, hide_index=True)
+    st.dataframe(
+        result_df, hide_index=True, width="stretch",
+        column_config={
+            "Probabilitas Bangkrut (%)": st.column_config.ProgressColumn(
+                "Probabilitas Bangkrut", min_value=0, max_value=100, format="%.2f%%"
+            ),
+            "Threshold (%)": st.column_config.NumberColumn("Threshold", format="%.2f%%"),
+        },
+    )
     st.download_button(
         label="💾 Unduh Hasil Prediksi (.csv)",
         data=result_df.to_csv(index=False).encode("utf-8"),
@@ -364,34 +373,138 @@ def render_csv_tab(active, ref):
     )
 
 
-def render_comparison_tab(registry):
-    st.markdown("#### 🏆 Perbandingan Performa Ketiga Model (Validasi & Test)")
-    st.caption("Model final dipilih berdasarkan **CV PR-AUC (Average Precision)**, bukan Accuracy, karena kelas bangkrut hanya 3,23%.")
+def _test_counts(metrics, n_pos):
+    """Jumlah bangkrut tertangkap (TP) & alarm palsu (FP) di data test dari recall & precision."""
+    tp = int(round(metrics.get("recall", 0) * n_pos))
+    prec = metrics.get("precision", 0)
+    fp = int(round(tp / prec - tp)) if prec else 0
+    return tp, fp
 
-    rows, ready_count = [], 0
+
+def _render_final_overview(registry, ref, final_key):
+    best = registry[final_key]
+    cfg = best["config"]
+    test_opt = cfg.get("test_evaluation", {}).get("tuned_th_optimal", {})
+    tp, fp = _test_counts(test_opt, ref["n_test_pos"])
+    ready = [registry[s["key"]] for s in MODEL_SPECS if registry[s["key"]]["ready"]]
+    runner = sorted((e for e in ready if e["key"] != final_key), key=lambda e: -e["config"]["cv_pr_auc"])
+
+    c_final, c_bars = st.columns([1.0, 1.2], gap="large")
+    with c_final:
+        gap_txt = (
+            f"Unggul {cfg['cv_pr_auc'] - runner[0]['config']['cv_pr_auc']:.4f} dari {runner[0]['name']}."
+            if runner else ""
+        )
+        st.markdown(
+            f'<div class="final-card">'
+            f'<div class="final-label">⭐ Model Final</div>'
+            f'<div class="final-name">{best["name"]}</div>'
+            f'<div class="final-sub">CV PR-AUC tertinggi <b>{cfg["cv_pr_auc"]:.4f}</b>. {gap_txt} '
+            f'Dipakai dengan threshold <b>{cfg["threshold"] * 100:.2f}%</b> (recall CV ≥ 70%).</div>'
+            f'<div class="final-stats">'
+            f'<div><b>{test_opt.get("average_precision", 0):.4f}</b><span>PR-AUC test</span></div>'
+            f'<div><b>{tp} / {ref["n_test_pos"]}</b><span>Bangkrut tertangkap (test)</span></div>'
+            f'<div><b>{fp}</b><span>Alarm palsu dari {ref["n_test"] - ref["n_test_pos"]:,} sehat</span></div>'
+            f'</div></div>',
+            unsafe_allow_html=True,
+        )
+    with c_bars:
+        max_ap = max(e["config"]["cv_pr_auc"] for e in ready)
+        html = '<div class="panel-box final-height"><div class="panel-title">CV PR-AUC (5-Fold, Data Latih) — Dasar Pemilihan Model</div>'
+        for e in sorted(ready, key=lambda e: -e["config"]["cv_pr_auc"]):
+            is_final = e["key"] == final_key
+            html += (
+                f'<div class="ratio-row cmp-row"><div class="ratio-top">'
+                f'<span class="ratio-name">{e["name"]}{" ⭐" if is_final else ""}</span>'
+                f'<span class="ratio-meta"><b>{e["config"]["cv_pr_auc"]:.4f}</b></span></div>'
+                f'<div class="ratio-track cmp-track"><div class="ratio-bar" style="width:{e["config"]["cv_pr_auc"] / max_ap * 100:.1f}%; '
+                f'background:{"#FF7A45" if is_final else "#475569"};"></div></div></div>'
+            )
+        html += (
+            '<div class="kpi-sub" style="margin-top:0.7rem;">PR-AUC tidak bergantung threshold. '
+            'Threshold baru dipilih setelah model terpilih.</div></div>'
+        )
+        st.markdown(html, unsafe_allow_html=True)
+
+
+def _render_threshold_detail(cfg):
+    th_info = cfg.get("threshold_selection") or {}
+    table = th_info.get("cv_threshold_table")
+    if not table:
+        return
+    chosen = round(float(cfg["threshold"]), 4)
+    df = pd.DataFrame(table)
+    df.insert(0, "Terpilih", np.where(df["threshold"].round(4) == chosen, "⭐", ""))
+    df = df.rename(columns={
+        "threshold": "Threshold", "precision": "Precision", "recall": "Recall", "f1_score": "F1",
+        "f2_score": "F2", "accuracy": "Accuracy", "tp": "TP", "fp": "Alarm Palsu (FP)", "fn": "FN", "tn": "TN",
+    })
+    c_img, c_tbl = st.columns([1.0, 1.25], gap="large")
+    fig_path = ROOT_DIR / th_info["figure"] if th_info.get("figure") else None
+    if fig_path is not None and fig_path.exists():
+        c_img.image(str(fig_path), caption="Precision & recall vs threshold (prediksi CV data latih)")
+    c_tbl.dataframe(df, hide_index=True, width="stretch")
+    c_tbl.caption("Aturan: dari prediksi 5-fold CV data latih, pilih precision tertinggi di antara threshold dengan recall ≥ 70%.")
+
+
+def render_comparison_tab(registry, ref, final_key):
+    st.markdown("#### 🏆 Perbandingan Ketiga Model")
+    st.caption(
+        "Model final dipilih dari **CV PR-AUC** tertinggi di data latih (tidak bergantung threshold). Threshold tiap model "
+        "lalu dipilih dengan aturan kelompok: **precision tertinggi dengan recall CV ≥ 70%**. Data test hanya untuk pelaporan."
+    )
+
+    ready_count = sum(registry[s["key"]]["ready"] for s in MODEL_SPECS)
+    if final_key:
+        _render_final_overview(registry, ref, final_key)
+
+    cv_rows, test_rows = [], []
     for spec in MODEL_SPECS:
         entry = registry[spec["key"]]
         cfg = entry["config"] or {}
+        if not entry["ready"]:
+            continue
+        name = spec["name"] + (" ⭐" if spec["key"] == final_key else "")
+        cv_at = (cfg.get("threshold_selection") or {}).get("cv_at_threshold", {})
         test_opt = cfg.get("test_evaluation", {}).get("tuned_th_optimal", {})
-        fs_info = cfg.get("feature_selection", {})
-
-        if entry["ready"]:
-            ready_count += 1
-            status = "✅ Siap (Tuned Pipeline)"
-        elif entry["has_config"]:
-            status = "🟡 Config Lama (Menunggu Pipeline & .pkl)"
-        else:
-            status = "⏳ Menunggu Integrasi Model"
-
-        rows.append({
-            "Model": spec["name"], "Status": status, "Fitur Aktif": fs_info.get("best_config", "-"),
-            "CV PR-AUC": cfg.get("cv_pr_auc", "-"), "Test PR-AUC": test_opt.get("average_precision", "-"),
-            "Test ROC-AUC": test_opt.get("roc_auc", "-"), "F1-Score": test_opt.get("f1_score", "-"),
-            "Recall": test_opt.get("recall", "-"), "Precision": test_opt.get("precision", "-"),
-            "Threshold": round(cfg["threshold"], 4) if "threshold" in cfg else "-",
+        tp, fp = _test_counts(test_opt, ref["n_test_pos"])
+        cv_rows.append({
+            "Model": name,
+            "Fitur": cfg.get("feature_selection", {}).get("best_config", "-"),
+            "CV PR-AUC": cfg.get("cv_pr_auc"),
+            "Threshold": float(cfg["threshold"]),
+            "Recall CV": cv_at.get("recall", np.nan) * 100,
+            "Precision CV": cv_at.get("precision", np.nan) * 100,
+            "Alarm Palsu CV": cv_at.get("fp"),
+        })
+        test_rows.append({
+            "Model": name,
+            "PR-AUC": test_opt.get("average_precision"),
+            "ROC-AUC": test_opt.get("roc_auc"),
+            "Recall": test_opt.get("recall", 0) * 100,
+            "Precision": test_opt.get("precision", 0) * 100,
+            "F1": test_opt.get("f1_score"),
+            "Tertangkap": f"{tp} / {ref['n_test_pos']}",
+            "Alarm Palsu": fp,
         })
 
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
+    pct = st.column_config.NumberColumn(format="%.1f%%")
+    dec = st.column_config.NumberColumn(format="%.4f")
+    if cv_rows:
+        c_cv, c_test = st.columns(2, gap="large")
+        with c_cv:
+            st.markdown("**Validasi — 5-Fold CV, Data Latih**")
+            st.dataframe(
+                pd.DataFrame(cv_rows), hide_index=True, width="stretch",
+                column_config={"CV PR-AUC": dec, "Threshold": dec, "Recall CV": pct, "Precision CV": pct},
+            )
+        with c_test:
+            st.markdown(f"**Data Test — {ref['n_test']:,} Perusahaan ({ref['n_test_pos']} Bangkrut), Hanya Pelaporan**")
+            st.dataframe(
+                pd.DataFrame(test_rows), hide_index=True, width="stretch",
+                column_config={"PR-AUC": dec, "ROC-AUC": dec, "F1": dec, "Recall": pct, "Precision": pct},
+            )
+
     if ready_count < len(MODEL_SPECS):
         missing = " / ".join(
             f"`{s['model_file']}`" for s in MODEL_SPECS if not registry[s["key"]]["ready"]
@@ -402,58 +515,80 @@ def render_comparison_tab(registry):
         )
 
     st.divider()
-    st.markdown("#### 📊 Ambang Batas (Cutoff) per Parameter & Perbandingan F1-Score 3 Model")
-    st.caption(
-        "Setiap rasio keuangan diuji secara tunggal untuk melihat batas zona Sehat vs Bangkrut serta perbandingan performa "
-        "LightGBM, Random Forest, dan SVM pada parameter tersebut."
-    )
-    _render_parameter_cutoff_table()
+    st.markdown("#### 🔬 Detail Eksperimen per Model")
+    detail_specs = [s for s in MODEL_SPECS if (registry[s["key"]]["config"] or {}).get("test_evaluation")]
+    if not detail_specs:
+        return
+    model_tabs = st.tabs([
+        registry[s["key"]]["name"] + (" ⭐" if s["key"] == final_key else "") for s in detail_specs
+    ])
+    for tab, spec in zip(model_tabs, detail_specs):
+        with tab:
+            _render_model_detail(registry[spec["key"]])
 
     st.divider()
-    for spec in MODEL_SPECS:
-        entry = registry[spec["key"]]
-        cfg = entry["config"]
-        if not (cfg and "test_evaluation" in cfg):
-            continue
+    with st.expander("📊 Analisis Cutoff per Parameter (eksploratif: satu rasio diuji tunggal)"):
+        st.caption(
+            "Setiap rasio keuangan diuji secara tunggal untuk melihat batas zona Sehat vs Bangkrut. Ini analisis pendukung, "
+            "bukan dasar pemilihan model final."
+        )
+        _render_parameter_cutoff_table()
 
-        st.markdown(f"#### Detail Eksperimen — {entry['name']}")
-        c_fs, c_tune = st.columns([1.0, 1.35], gap="large")
 
-        with c_fs:
-            fs_exps = cfg.get("feature_selection", {}).get("cv_experiments", [])
-            best_lbl = cfg.get("feature_selection", {}).get("best_config", "")
-            if fs_exps:
-                max_ap = max(e["cv_pr_auc_mean"] for e in fs_exps) or 1.0
-                html_fs = '<div class="panel-box"><div class="panel-title">Eksperimen Seleksi Fitur (5-Fold CV PR-AUC)</div>'
-                for exp in fs_exps:
-                    is_best = exp["label"] == best_lbl
-                    col_bar = "#FF7A45" if is_best else "#475569"
-                    tag = " ⭐ Terbaik (CV)" if is_best else ""
-                    html_fs += (
-                        f'<div class="ratio-row"><div class="ratio-top">'
-                        f'<span class="ratio-name">{exp["label"]}{tag}</span>'
-                        f'<span class="ratio-meta"><b>{exp["cv_pr_auc_mean"]:.4f}</b> (±{exp["cv_pr_auc_std"]:.4f})</span></div>'
-                        f'<div class="ratio-track"><div class="ratio-bar" style="width:{(exp["cv_pr_auc_mean"] / max_ap) * 100:.1f}%; background:{col_bar};"></div></div></div>'
-                    )
-                st.markdown(html_fs + "</div>", unsafe_allow_html=True)
+def _render_model_detail(entry):
+    cfg = entry["config"]
+    params = cfg.get("params", {})
+    extra = [f"scaler = {cfg['scaler']}"] if cfg.get("scaler") else []
+    if cfg.get("calibration"):
+        extra.append(f"kalibrasi = {cfg['calibration'].split(' ')[0]}")
+    st.markdown(
+        "**Hyperparameter terbaik:** "
+        + " · ".join([f"`{k}={v}`" for k, v in params.items()] + [f"`{x}`" for x in extra])
+    )
+    c_fs, c_tune = st.columns([1.0, 1.35], gap="large")
 
-        with c_tune:
-            te = cfg["test_evaluation"]
-            stages = [
-                ("Baseline (Th = 0.50)", te.get("baseline_th_0.5")),
-                ("Tuned (Th = 0.50)", te.get("tuned_th_0.5")),
-                (f"Tuned + Threshold CV ({cfg['threshold']:.4f})", te.get("tuned_th_optimal")),
-            ]
-            stage_rows = [
-                {
-                    "Tahap": lbl, "PR-AUC": m.get("average_precision"), "ROC-AUC": m.get("roc_auc"),
-                    "F1-Score": m.get("f1_score"), "Recall": m.get("recall"),
-                    "Precision": m.get("precision"), "Accuracy": m.get("accuracy"),
-                }
-                for lbl, m in stages if m
-            ]
-            st.markdown("**Perbandingan Sebelum vs Sesudah Tuning (Data Test)**")
-            st.dataframe(pd.DataFrame(stage_rows), hide_index=True)
+    with c_fs:
+        fs_exps = cfg.get("feature_selection", {}).get("cv_experiments", [])
+        best_lbl = cfg.get("feature_selection", {}).get("best_config", "")
+        if fs_exps:
+            max_ap = max(e["cv_pr_auc_mean"] for e in fs_exps) or 1.0
+            html_fs = '<div class="panel-box"><div class="panel-title">Eksperimen Seleksi Fitur (5-Fold CV PR-AUC)</div>'
+            for exp in fs_exps:
+                is_best = exp["label"] == best_lbl
+                col_bar = "#FF7A45" if is_best else "#475569"
+                tag = " ⭐ Terbaik (CV)" if is_best else ""
+                html_fs += (
+                    f'<div class="ratio-row"><div class="ratio-top">'
+                    f'<span class="ratio-name">{exp["label"]}{tag}</span>'
+                    f'<span class="ratio-meta"><b>{exp["cv_pr_auc_mean"]:.4f}</b> (±{exp["cv_pr_auc_std"]:.4f})</span></div>'
+                    f'<div class="ratio-track"><div class="ratio-bar" style="width:{(exp["cv_pr_auc_mean"] / max_ap) * 100:.1f}%; background:{col_bar};"></div></div></div>'
+                )
+            st.markdown(html_fs + "</div>", unsafe_allow_html=True)
+
+    with c_tune:
+        te = cfg["test_evaluation"]
+        stages = [
+            ("Baseline (Th = 0.50)", te.get("baseline_th_0.5")),
+            ("Tuned (Th = 0.50)", te.get("tuned_th_0.5")),
+            (f"Tuned + Threshold CV ({cfg['threshold']:.4f})", te.get("tuned_th_optimal")),
+        ]
+        stage_rows = [
+            {
+                "Tahap": lbl, "PR-AUC": m.get("average_precision"), "ROC-AUC": m.get("roc_auc"),
+                "F1-Score": m.get("f1_score"), "Recall": m.get("recall"),
+                "Precision": m.get("precision"), "Accuracy": m.get("accuracy"),
+            }
+            for lbl, m in stages if m
+        ]
+        st.markdown("**Perbandingan Sebelum vs Sesudah Tuning (Data Test)**")
+        st.dataframe(
+            pd.DataFrame(stage_rows), hide_index=True, width="stretch",
+            column_config={c: st.column_config.NumberColumn(format="%.4f")
+                           for c in ["PR-AUC", "ROC-AUC", "F1-Score", "Recall", "Precision", "Accuracy"]},
+        )
+
+    st.markdown("**Pemilihan Threshold (Prediksi CV Data Latih)**")
+    _render_threshold_detail(cfg)
 
 
 def render_eda_tab():
