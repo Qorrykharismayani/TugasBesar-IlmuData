@@ -2,12 +2,10 @@ import json
 import tempfile
 
 import joblib
-import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import (
     RandomizedSearchCV,
     StratifiedKFold,
-    cross_val_score,
 )
 from sklearn.pipeline import Pipeline
 
@@ -15,6 +13,7 @@ from src.config import MODEL_DIR, RANDOM_STATE
 from src.data_loader import get_raw_split
 from src.evaluate import evaluate_model, pilih_threshold
 from src.feature_selection import BankruptcyFeatureSelector
+from src.models.fitur_k import SUMBER_K, muat_fitur_terpilih
 
 # Parameter baseline Random Forest (sama dengan train_rf.py)
 BASELINE_PARAMS = {
@@ -30,48 +29,15 @@ def tune_and_evaluate():
     X_train, X_test, y_train, y_test = get_raw_split()
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
 
-    # 1. Eksperimen perbandingan jumlah fitur berbasis CV (PR-AUC / Average Precision)
-    print("=== 1. Eksperimen Seleksi Fitur (5-Fold CV PR-AUC) ===")
-    feature_configs = [
-        {"label": "Top 10 Fitur", "corr_threshold": 0.90, "n_features": 10},
-        {"label": "Top 20 Fitur", "corr_threshold": 0.90, "n_features": 20},
-        {"label": "Top 30 Fitur", "corr_threshold": 0.90, "n_features": 30},
-        {"label": "Semua Fitur", "corr_threshold": None, "n_features": None},
-    ]
+    # 1. Seleksi fitur: buang fitur konstan, tanpa filter korelasi, top-K berdasarkan MI.
+    #    K disepakati kelompok (Kneedle pada rata-rata CV PR-AUC tiga model).
+    #    Selector tetap di dalam Pipeline -> MI di-fit ulang per fold CV.
+    k_terpilih, fitur_analisis = muat_fitur_terpilih()
+    best_fs = {"label": f"Top {k_terpilih} Fitur (MI)", "corr_threshold": None, "n_features": k_terpilih}
+    print(f"=== 1. Seleksi Fitur: {best_fs['label']} ===")
+    print(SUMBER_K)
 
-    fs_results = []
-    for cfg in feature_configs:
-        pipe = Pipeline([
-            (
-                "selector",
-                BankruptcyFeatureSelector(
-                    corr_threshold=cfg["corr_threshold"],
-                    n_features=cfg["n_features"],
-                    random_state=RANDOM_STATE,
-                ),
-            ),
-            (
-                "model",
-                RandomForestClassifier(
-                    random_state=RANDOM_STATE,
-                    n_jobs=1,
-                    **BASELINE_PARAMS,
-                ),
-            ),
-        ])
-        scores = cross_val_score(
-            pipe, X_train, y_train, cv=cv, scoring="average_precision", n_jobs=-1
-        )
-        mean_ap = float(np.mean(scores))
-        std_ap = float(np.std(scores))
-        fs_results.append({**cfg, "cv_pr_auc_mean": round(mean_ap, 4), "cv_pr_auc_std": round(std_ap, 4)})
-        print(f"{cfg['label']:<15} | CV PR-AUC: {mean_ap:.4f} (+/- {std_ap:.4f})")
-
-    # Pilih konfigurasi fitur terbaik murni dari CV
-    best_fs = max(fs_results, key=lambda x: x["cv_pr_auc_mean"])
-    print(f"\n--> Konfigurasi fitur terbaik (CV): {best_fs['label']} (PR-AUC: {best_fs['cv_pr_auc_mean']:.4f})")
-
-    # 2. Evaluasi Baseline (sebelum tuning, threshold default 0.5) dengan fitur terbaik
+    # 2. Evaluasi Baseline (sebelum tuning, threshold default 0.5) dengan K fitur terpilih
     baseline_pipe = Pipeline([
         (
             "selector",
@@ -192,8 +158,9 @@ def tune_and_evaluate():
             "corr_threshold": best_fs["corr_threshold"],
             "n_features_requested": best_fs["n_features"],
             "n_features_selected": len(selected_features),
-            "cv_experiments": fs_results,
+            "k_source": SUMBER_K,
             "selected_features": selected_features,
+            "selected_features_analisis": fitur_analisis,
         },
         "params": best_model_params,
         "cv_pr_auc": round(best_cv_ap, 4),
