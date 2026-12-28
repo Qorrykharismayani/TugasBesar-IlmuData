@@ -10,6 +10,8 @@ import streamlit as st
 
 from services import (
     FIGURES_DIR,
+    JUMLAH_FITUR_FIG_PATH,
+    load_analisis_jumlah_fitur,
     KEY_FEATURES,
     MODEL_SPECS,
     build_ratio_diagnostics,
@@ -480,6 +482,9 @@ def render_comparison_tab(registry):
     _render_parameter_cutoff_table()
 
     st.divider()
+    _render_analisis_jumlah_fitur()
+
+    st.divider()
     for spec in MODEL_SPECS:
         entry = registry[spec["key"]]
         cfg = entry["config"]
@@ -492,27 +497,7 @@ def render_comparison_tab(registry):
             f'<span style="color:{m_col};">Detail Eksperimen — {entry["name"]}</span></div>',
             unsafe_allow_html=True,
         )
-        c_fs, c_tune = st.columns([1.0, 1.35], gap="large")
-
-        with c_fs:
-            fs_exps = cfg.get("feature_selection", {}).get("cv_experiments", [])
-            best_lbl = cfg.get("feature_selection", {}).get("best_config", "")
-            if fs_exps:
-                max_ap = max(e["cv_pr_auc_mean"] for e in fs_exps) or 1.0
-                html_fs = '<div class="panel-box"><div class="panel-title">Eksperimen Seleksi Fitur (5-Fold CV PR-AUC)</div>'
-                for exp in fs_exps:
-                    is_best = exp["label"] == best_lbl
-                    col_bar = m_col if is_best else "#CBD5E1"
-                    tag = " ⭐ Terbaik (CV)" if is_best else ""
-                    html_fs += (
-                        f'<div class="ratio-row"><div class="ratio-top">'
-                        f'<span class="ratio-name">{exp["label"]}{tag}</span>'
-                        f'<span class="ratio-meta"><b>{exp["cv_pr_auc_mean"]:.4f}</b> (±{exp["cv_pr_auc_std"]:.4f})</span></div>'
-                        f'<div class="ratio-track"><div class="ratio-bar" style="width:{(exp["cv_pr_auc_mean"] / max_ap) * 100:.1f}%; background:{col_bar};"></div></div></div>'
-                    )
-                st.markdown(html_fs + "</div>", unsafe_allow_html=True)
-
-        with c_tune:
+        with st.container():
             te = cfg["test_evaluation"]
             stages = [
                 ("Baseline (Th = 0.50)", te.get("baseline_th_0.5")),
@@ -533,6 +518,52 @@ def render_comparison_tab(registry):
                 pd.DataFrame(stage_rows).style.format({c: "{:.4f}" for c in stage_cols})
                 .highlight_max(subset=stage_cols, props=BEST_CELL_CSS),
                 hide_index=True,
+            )
+
+
+def _render_analisis_jumlah_fitur():
+    """Panel bersama ketiga model: hasil src/analisis_jumlah_fitur.py."""
+    st.markdown("#### 🔢 Analisis Jumlah Fitur (berlaku untuk ketiga model)")
+    info = load_analisis_jumlah_fitur()
+    if info is None:
+        st.info(
+            "Hasil analisis jumlah fitur belum tersedia (`reports/fitur_terpilih.json` tidak ditemukan). "
+            "Jalankan `python -m src.analisis_jumlah_fitur` terlebih dahulu."
+        )
+        return
+
+    pr_auc = info.get("pr_auc_per_k", {})
+    pemb = info.get("pembanding", {})
+    k_pilih, k_1se, k_knee = info.get("k"), pemb.get("k_1se"), pemb.get("k_kneedle")
+
+    def _nilai(k):
+        v = pr_auc.get(k, info.get("cv_pr_auc_rata_rata") if k == k_pilih else None)
+        return f"{v:.3f}" if v is not None else "-"
+
+    c_fig, c_info = st.columns([1.6, 1.0], gap="large")
+    with c_fig:
+        if JUMLAH_FITUR_FIG_PATH.exists():
+            st.image(str(JUMLAH_FITUR_FIG_PATH), width="stretch")
+        else:
+            st.info("Grafik `reports/figures/jumlah_fitur_cv.png` belum tersedia.")
+    with c_info:
+        st.markdown(
+            "Fitur diurutkan dengan **Mutual Information** (dihitung ulang di tiap fold), lalu RF, SVM, dan LightGBM "
+            "baseline dinilai dengan **5-fold CV PR-AUC** untuk k = 1 sampai semua fitur."
+        )
+        k1, k2, k3 = st.columns(3)
+        k1.metric("k terpilih", f"{k_pilih}", help=info.get("metode"))
+        k2.metric("1-SE (pembanding)", f"{k_1se}" if k_1se is not None else "-")
+        k3.metric("Kneedle (pembanding)", f"{k_knee}" if k_knee is not None else "-")
+        st.markdown(
+            f"- **k = {k_pilih}** dipilih: rata-rata CV PR-AUC tiga model **tertinggi** ({_nilai(k_pilih)}).\n"
+            f"- Aturan 1-SE: k = {k_1se} (rata-rata {_nilai(k_1se)}).\n"
+            f"- Kneedle: k = {k_knee} (rata-rata {_nilai(k_knee)})."
+        )
+        if k_knee is not None:
+            st.caption(
+                f"Kneedle tidak dipakai karena kurva rata-rata terus naik setelah titik lututnya (k = {k_knee}), "
+                f"sehingga memotong di sana mengorbankan PR-AUC."
             )
 
 

@@ -10,7 +10,11 @@ from src.config import MODEL_DIR, TARGET
 from src.data_loader import get_raw_split, load_raw_data
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-FIGURES_DIR = ROOT_DIR / "reports" / "figures"
+REPORTS_DIR = ROOT_DIR / "reports"
+FIGURES_DIR = REPORTS_DIR / "figures"
+FITUR_TERPILIH_PATH = REPORTS_DIR / "fitur_terpilih.json"
+JUMLAH_FITUR_CV_PATH = REPORTS_DIR / "jumlah_fitur_cv.csv"
+JUMLAH_FITUR_FIG_PATH = FIGURES_DIR / "jumlah_fitur_cv.png"
 
 MODEL_SPECS = [
     {"key": "lgbm", "name": "LightGBM", "model_file": "lgbm_tuned.pkl", "config_file": "lgbm_tuned_config.json"},
@@ -30,6 +34,33 @@ KEY_FEATURES = [
     {"col": "ROA(C) before interest and depreciation before interest", "label": "ROA(C) Before Interest & Dep.", "unit": "Pengembalian aset", "direction": "higher_better"},
     {"col": "Equity to Liability", "label": "Equity to Liability", "unit": "Solvabilitas ekuitas", "direction": "higher_better"},
 ]
+
+
+def load_analisis_jumlah_fitur():
+    """Hasil src/analisis_jumlah_fitur.py: isi reports/fitur_terpilih.json, ditambah rata-rata
+    CV PR-AUC tiap k dari reports/jumlah_fitur_cv.csv (kalau ada). None kalau JSON tidak ada/rusak."""
+    try:
+        info = json.loads(FITUR_TERPILIH_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    info["pr_auc_per_k"] = {}
+    if JUMLAH_FITUR_CV_PATH.exists():
+        try:
+            cv = pd.read_csv(JUMLAH_FITUR_CV_PATH)
+            info["pr_auc_per_k"] = dict(zip(cv["k"].astype(int), cv["Rata-rata mean"].astype(float)))
+        except (OSError, ValueError, KeyError):
+            pass
+    return info
+
+
+def label_fitur_aktif(config, analisis, default_n):
+    """Label fitur aktif yang seragam di sidebar. Jumlah fitur dibaca dari config model;
+    disebut 'hasil analisis jumlah fitur' kalau sama dengan k di reports/fitur_terpilih.json."""
+    fs = (config or {}).get("feature_selection", {})
+    n_sel = fs.get("n_features_selected", default_n)
+    if analisis and analisis.get("k") == n_sel:
+        return f"{n_sel} fitur (hasil analisis jumlah fitur)"
+    return f"{n_sel} fitur ({fs.get('best_config', 'konfigurasi model')})"
 
 
 @st.cache_resource
