@@ -9,7 +9,14 @@ for p in (str(ROOT_DIR), str(APP_DIR)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from services import KEY_FEATURES, MODEL_SPECS, load_model_registry, load_reference_data  # noqa: E402
+from services import (  # noqa: E402
+    KEY_FEATURES,
+    MODEL_SPECS,
+    label_fitur_aktif,
+    load_analisis_jumlah_fitur,
+    load_model_registry,
+    load_reference_data,
+)
 from views import MODEL_COLORS, render_comparison_tab, render_csv_tab, render_eda_tab, render_manual_tab  # noqa: E402
 
 st.set_page_config(
@@ -67,14 +74,13 @@ def render_sidebar(registry, n_all_features):
         if active["ready"]:
             cfg = active["config"]
             test_eval = cfg.get("test_evaluation", {}).get("tuned_th_optimal", {})
-            n_sel = cfg.get("feature_selection", {}).get("n_features_selected", n_all_features)
-            best_fs = cfg.get("feature_selection", {}).get("best_config", "Custom")
+            fitur_lbl = label_fitur_aktif(cfg, load_analisis_jumlah_fitur(), n_all_features)
 
             st.markdown(f"**Ringkasan {active['name']}**")
             m1, m2 = st.columns(2)
             m1.metric("ROC-AUC", f"{test_eval.get('roc_auc', 0):.4f}")
             m2.metric("PR-AUC", f"{test_eval.get('average_precision', 0):.4f}")
-            st.caption(f"Fitur aktif: **{n_sel} ({best_fs})** · Threshold CV: **{float(cfg['threshold']) * 100:.2f}%** · F1: **{test_eval.get('f1_score', '-')}**")
+            st.caption(f"Fitur aktif: **{fitur_lbl}** · Threshold CV: **{float(cfg['threshold']) * 100:.2f}%** · F1: **{test_eval.get('f1_score', '-')}**")
         else:
             st.warning(f"File `models/{active['model_file']}` belum tersedia.")
 
