@@ -1,39 +1,10 @@
 {
   "feature_selection": {
-    "best_config": "Semua Fitur",
+    "best_config": "94 fitur (hasil analisis jumlah fitur)",
+    "sumber": "k dari reports/jumlah_fitur_cv.csv: rata-rata CV PR-AUC tiga model (RF, SVM, LightGBM) tertinggi; Kneedle dan 1-SE sebagai pembanding (reports/fitur_terpilih.json). Urutan fitur dari Mutual Information (src/analisis_jumlah_fitur.py)",
     "corr_threshold": null,
-    "n_features_requested": null,
+    "n_features_requested": 94,
     "n_features_selected": 94,
-    "cv_experiments": [
-      {
-        "label": "Top 10 Fitur",
-        "corr_threshold": 0.9,
-        "n_features": 10,
-        "cv_pr_auc_mean": 0.3824,
-        "cv_pr_auc_std": 0.0499
-      },
-      {
-        "label": "Top 20 Fitur",
-        "corr_threshold": 0.9,
-        "n_features": 20,
-        "cv_pr_auc_mean": 0.4163,
-        "cv_pr_auc_std": 0.0574
-      },
-      {
-        "label": "Top 30 Fitur",
-        "corr_threshold": 0.9,
-        "n_features": 30,
-        "cv_pr_auc_mean": 0.3873,
-        "cv_pr_auc_std": 0.0356
-      },
-      {
-        "label": "Semua Fitur",
-        "corr_threshold": null,
-        "n_features": null,
-        "cv_pr_auc_mean": 0.4674,
-        "cv_pr_auc_std": 0.0473
-      }
-    ],
     "selected_features": [
       "ROA(C) before interest and depreciation before interest",
       "ROA(A) before interest and % after tax",
@@ -297,7 +268,7 @@
   },
   "test_evaluation": {
     "baseline_th_0.5": {
-      "model": "LightGBM Baseline (Semua Fitur, Th=0.5)",
+      "model": "LightGBM Baseline (94 Fitur, Th=0.5)",
       "accuracy": 0.9699,
       "precision": 0.5385,
       "recall": 0.4773,
@@ -306,7 +277,7 @@
       "average_precision": 0.5246
     },
     "tuned_th_0.5": {
-      "model": "LightGBM Tuned (Semua Fitur, Th=0.5)",
+      "model": "LightGBM Tuned (94 Fitur, Th=0.5)",
       "accuracy": 0.9721,
       "precision": 0.6364,
       "recall": 0.3182,
@@ -315,7 +286,7 @@
       "average_precision": 0.5546
     },
     "tuned_th_optimal": {
-      "model": "LightGBM Tuned (Semua Fitur, Th=0.0916)",
+      "model": "LightGBM Tuned (94 Fitur, Th=0.0916)",
       "accuracy": 0.9457,
       "precision": 0.3404,
       "recall": 0.7273,
