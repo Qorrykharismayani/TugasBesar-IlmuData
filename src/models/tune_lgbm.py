@@ -2,20 +2,16 @@ import json
 import tempfile
 
 import joblib
-import numpy as np
 from lightgbm import LGBMClassifier
 from sklearn.calibration import CalibratedClassifierCV
-from sklearn.model_selection import (
-    RandomizedSearchCV,
-    StratifiedKFold,
-    cross_val_score,
-)
+from sklearn.model_selection import RandomizedSearchCV, StratifiedKFold
 from sklearn.pipeline import Pipeline
 
 from src.config import MODEL_DIR, RANDOM_STATE
 from src.data_loader import get_raw_split
 from src.evaluate import evaluate_model, pilih_threshold
 from src.feature_selection import BankruptcyFeatureSelector
+from src.models.fitur_k import SUMBER_K, muat_fitur_terpilih
 
 
 def tune_and_evaluate():
@@ -23,55 +19,22 @@ def tune_and_evaluate():
     X_train, X_test, y_train, y_test = get_raw_split()
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_STATE)
 
-    # 1. Eksperimen perbandingan jumlah fitur berbasis CV (PR-AUC / Average Precision)
-    print("=== 1. Eksperimen Seleksi Fitur (5-Fold CV PR-AUC) ===")
-    feature_configs = [
-        {"label": "Top 10 Fitur", "corr_threshold": 0.90, "n_features": 10},
-        {"label": "Top 20 Fitur", "corr_threshold": 0.90, "n_features": 20},
-        {"label": "Top 30 Fitur", "corr_threshold": 0.90, "n_features": 30},
-        {"label": "Semua Fitur", "corr_threshold": None, "n_features": None},
-    ]
+    # 1. Muat jumlah fitur k hasil analisis kelompok (reports/fitur_terpilih.json)
+    print("=== 1. Seleksi Fitur (Kesepakatan Analisis Jumlah Fitur) ===")
+    k_terpilih, _ = muat_fitur_terpilih()
+    n_non_const = int((X_train.nunique() > 1).sum())
+    n_feat_arg = None if k_terpilih >= n_non_const else k_terpilih
+    fs_label = f"{k_terpilih} Fitur"
+    print(f"Jumlah fitur terpilih : {k_terpilih} fitur")
+    print(f"Sumber                : {SUMBER_K}")
 
-    fs_results = []
-    for cfg in feature_configs:
-        pipe = Pipeline([
-            (
-                "selector",
-                BankruptcyFeatureSelector(
-                    corr_threshold=cfg["corr_threshold"],
-                    n_features=cfg["n_features"],
-                    random_state=RANDOM_STATE,
-                ),
-            ),
-            (
-                "model",
-                LGBMClassifier(
-                    random_state=RANDOM_STATE,
-                    class_weight="balanced",
-                    n_jobs=1,
-                    verbose=-1,
-                ),
-            ),
-        ])
-        scores = cross_val_score(
-            pipe, X_train, y_train, cv=cv, scoring="average_precision", n_jobs=-1
-        )
-        mean_ap = float(np.mean(scores))
-        std_ap = float(np.std(scores))
-        fs_results.append({**cfg, "cv_pr_auc_mean": round(mean_ap, 4), "cv_pr_auc_std": round(std_ap, 4)})
-        print(f"{cfg['label']:<15} | CV PR-AUC: {mean_ap:.4f} (+/- {std_ap:.4f})")
-
-    # Pilih konfigurasi fitur terbaik murni dari CV
-    best_fs = max(fs_results, key=lambda x: x["cv_pr_auc_mean"])
-    print(f"\n--> Konfigurasi fitur terbaik (CV): {best_fs['label']} (PR-AUC: {best_fs['cv_pr_auc_mean']:.4f})")
-
-    # 2. Evaluasi Baseline (sebelum tuning, threshold default 0.5) dengan fitur terbaik
+    # 2. Evaluasi Baseline (sebelum tuning, threshold default 0.5)
     baseline_pipe = Pipeline([
         (
             "selector",
             BankruptcyFeatureSelector(
-                corr_threshold=best_fs["corr_threshold"],
-                n_features=best_fs["n_features"],
+                corr_threshold=None,
+                n_features=n_feat_arg,
                 random_state=RANDOM_STATE,
             ),
         ),
@@ -89,7 +52,7 @@ def tune_and_evaluate():
     base_proba = baseline_pipe.predict_proba(X_test)[:, 1]
     base_pred = (base_proba >= 0.5).astype(int)
     baseline_metrics = evaluate_model(
-        y_test, base_pred, base_proba, model_name=f"LightGBM Baseline ({best_fs['label']}, Th=0.5)"
+        y_test, base_pred, base_proba, model_name=f"LightGBM Baseline ({fs_label}, Th=0.5)"
     )
 
     # 3. Hyperparameter Tuning di dalam Pipeline (pakai cache memory sementara biar cepat)
@@ -111,8 +74,8 @@ def tune_and_evaluate():
                 (
                     "selector",
                     BankruptcyFeatureSelector(
-                        corr_threshold=best_fs["corr_threshold"],
-                        n_features=best_fs["n_features"],
+                        corr_threshold=None,
+                        n_features=n_feat_arg,
                         random_state=RANDOM_STATE,
                     ),
                 ),
@@ -147,16 +110,12 @@ def tune_and_evaluate():
     print(f"PR-AUC cross-validation: {best_cv_ap:.4f}")
 
     # 4. Pilih threshold dengan aturan kelompok (recall CV >= 70%) dari CV data latih
-    #    Model final dikalibrasi (Platt/sigmoid, sama seperti SVM): probabilitas LGBM mentah
-    #    overconfident (banyak perusahaan bangkrut diberi proba ~0) sehingga threshold jatuh ke ~0.0005.
-    #    ensemble=False -> satu LGBM di seluruh data + pemetaan sigmoid yang monoton,
-    #    jadi urutan risiko (dan PR-AUC) tetap sama, hanya skala probabilitasnya yang dibetulkan.
     final_pipe = Pipeline([
         (
             "selector",
             BankruptcyFeatureSelector(
-                corr_threshold=best_fs["corr_threshold"],
-                n_features=best_fs["n_features"],
+                corr_threshold=None,
+                n_features=n_feat_arg,
                 random_state=RANDOM_STATE,
             ),
         ),
@@ -184,12 +143,12 @@ def tune_and_evaluate():
 
     y_pred_default = (y_proba >= 0.5).astype(int)
     tuned_default_metrics = evaluate_model(
-        y_test, y_pred_default, y_proba, model_name=f"LightGBM Tuned ({best_fs['label']}, Th=0.5)"
+        y_test, y_pred_default, y_proba, model_name=f"LightGBM Tuned ({fs_label}, Th=0.5)"
     )
 
     y_pred_opt = (y_proba >= threshold).astype(int)
     tuned_opt_metrics = evaluate_model(
-        y_test, y_pred_opt, y_proba, model_name=f"LightGBM Tuned ({best_fs['label']}, Th={threshold:.4f})"
+        y_test, y_pred_opt, y_proba, model_name=f"LightGBM Tuned ({fs_label}, Th={threshold:.4f})"
     )
 
     # 6. Simpan Pipeline final (.pkl) & konfigurasi lengkap (.json)
@@ -199,11 +158,11 @@ def tune_and_evaluate():
 
     config_out = {
         "feature_selection": {
-            "best_config": best_fs["label"],
-            "corr_threshold": best_fs["corr_threshold"],
-            "n_features_requested": best_fs["n_features"],
+            "best_config": f"{k_terpilih} fitur (hasil analisis jumlah fitur)",
+            "sumber": SUMBER_K,
+            "corr_threshold": None,
+            "n_features_requested": k_terpilih,
             "n_features_selected": len(selected_features),
-            "cv_experiments": fs_results,
             "selected_features": selected_features,
         },
         "params": best_model_params,
